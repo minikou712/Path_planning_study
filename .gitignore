@@ -1,0 +1,18 @@
+# Python caches
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.mypy_cache/
+.venv/
+venv/
+
+# Local IDE / agent runtime hooks (do not publish)
+.github/modernize/
+
+# Generated mobile study bundle (regenerate anytime via scripts/export_study_bundle.py)
+study_bundle.md
+
+# OS junk
+.DS_Store
+Thumbs.db
