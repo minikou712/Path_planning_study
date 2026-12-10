@@ -1,0 +1,2207 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="color-scheme" content="light dark" />
+  <script>
+    try {
+      const saved = localStorage.getItem("color-scheme");
+      if (saved === "light" || saved === "dark") {
+        document.querySelector('meta[name="color-scheme"]').content = saved;
+      }
+    } catch (_) {}
+  </script>
+  <title>路径规划算法交互实验室 · Dijkstra / A* / Theta* / RRT*</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --bg: #f8fafc;
+      --surface: #ffffff;
+      --surface-alt: #f1f5f9;
+      --border: #cbd5e1;
+      --border-soft: #e2e8f0;
+      --text: #0f172a;
+      --muted: #475569;
+      --brand: #2563eb;
+      --brand-hover: #1d4ed8;
+      --brand-fg: #ffffff;
+      --ok: #059669;
+      --warn: #d97706;
+      --danger: #dc2626;
+      --shadow: 0 1px 3px rgba(15, 23, 42, 0.08);
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #0b1120;
+        --surface: #111827;
+        --surface-alt: #1e293b;
+        --border: #334155;
+        --border-soft: #1f2937;
+        --text: #f1f5f9;
+        --muted: #94a3b8;
+        --brand: #3b82f6;
+        --brand-hover: #60a5fa;
+        --brand-fg: #ffffff;
+        --ok: #10b981;
+        --warn: #f59e0b;
+        --danger: #f87171;
+        --shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
+      }
+    }
+
+    :root:has(> head > meta[name="color-scheme"][content="dark"]) {
+      color-scheme: dark;
+      --bg: #0b1120;
+      --surface: #111827;
+      --surface-alt: #1e293b;
+      --border: #334155;
+      --border-soft: #1f2937;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --brand: #3b82f6;
+      --brand-hover: #60a5fa;
+      --brand-fg: #ffffff;
+      --ok: #10b981;
+      --warn: #f59e0b;
+      --danger: #f87171;
+      --shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
+    }
+
+    :root:has(> head > meta[name="color-scheme"][content="light"]) {
+      color-scheme: light;
+      --bg: #f8fafc;
+      --surface: #ffffff;
+      --surface-alt: #f1f5f9;
+      --border: #cbd5e1;
+      --border-soft: #e2e8f0;
+      --text: #0f172a;
+      --muted: #475569;
+      --brand: #2563eb;
+      --brand-hover: #1d4ed8;
+      --brand-fg: #ffffff;
+      --ok: #059669;
+      --warn: #d97706;
+      --danger: #dc2626;
+      --shadow: 0 1px 3px rgba(15, 23, 42, 0.08);
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      accent-color: var(--brand);
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* Fallback for older browsers without accent-color */
+    @supports not (accent-color: #2563eb) {
+      input[type="range"] {
+        -webkit-appearance: none;
+        appearance: none;
+        background: transparent;
+      }
+      input[type="range"]::-webkit-slider-runnable-track {
+        height: 6px;
+        border-radius: 999px;
+        background: var(--border);
+      }
+      input[type="range"]::-webkit-slider-thumb {
+        -webkit-appearance: none;
+        width: 14px;
+        height: 14px;
+        border-radius: 50%;
+        background: var(--brand);
+        margin-top: -4px;
+      }
+    }
+
+    .app {
+      max-width: 1180px;
+      margin: 0 auto;
+      padding: 14px 14px 28px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 12px 16px;
+      background: var(--surface);
+      border: 1px solid var(--border-soft);
+      border-radius: 12px;
+      box-shadow: var(--shadow);
+    }
+
+    .title-group h1 {
+      margin: 0;
+      font-size: 1.08rem;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+    }
+
+    .title-group p {
+      margin: 2px 0 0;
+      font-size: 0.78rem;
+      color: var(--muted);
+    }
+
+    .header-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    select, button, input[type="number"] {
+      font: inherit;
+      color: var(--text);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 6px 10px;
+      font-size: 0.82rem;
+      cursor: pointer;
+      transition: background 0.15s, border-color 0.15s;
+    }
+
+    button:hover, select:hover {
+      background: var(--surface-alt);
+    }
+
+    button:focus-visible, select:focus-visible, input:focus-visible {
+      outline: 2px solid var(--brand);
+      outline-offset: 2px;
+    }
+
+    button.primary {
+      background: var(--brand);
+      color: var(--brand-fg);
+      border-color: var(--brand);
+      font-weight: 600;
+    }
+
+    button.primary:hover {
+      background: var(--brand-hover);
+    }
+
+    button.active-pill {
+      background: var(--brand);
+      color: var(--brand-fg);
+      border-color: var(--brand);
+      font-weight: 600;
+    }
+
+    /* Algorithm tabs */
+    .tabs {
+      display: flex;
+      gap: 6px;
+      overflow-x: auto;
+      padding-bottom: 2px;
+      scrollbar-width: thin;
+    }
+
+    .tab-btn {
+      flex: 0 0 auto;
+      padding: 8px 14px;
+      border-radius: 10px;
+      font-weight: 600;
+      font-size: 0.85rem;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      white-space: nowrap;
+    }
+
+    .dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      display: inline-block;
+    }
+
+    /* Main responsive layout */
+    .workspace {
+      display: grid;
+      grid-template-columns: minmax(0, 1.15fr) minmax(300px, 0.85fr);
+      gap: 12px;
+      align-items: start;
+    }
+
+    @media (max-width: 860px) {
+      .workspace {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border-soft);
+      border-radius: 12px;
+      padding: 12px;
+      box-shadow: var(--shadow);
+      min-width: 0;
+    }
+
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding-bottom: 10px;
+      margin-bottom: 10px;
+      border-bottom: 1px solid var(--border-soft);
+    }
+
+    .btn-group {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .control-inline {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.78rem;
+      color: var(--muted);
+    }
+
+    .control-inline input[type="range"] {
+      width: 84px;
+      cursor: pointer;
+    }
+
+    .mono {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .canvas-wrap {
+      position: relative;
+      width: 100%;
+      display: flex;
+      justify-content: center;
+      touch-action: none;
+    }
+
+    #mainCanvas {
+      width: 100%;
+      max-width: 560px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      display: block;
+      cursor: crosshair;
+    }
+
+    .legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px 14px;
+      margin-top: 10px;
+      font-size: 0.76rem;
+      color: var(--muted);
+    }
+
+    .legend-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .swatch-line {
+      width: 14px;
+      height: 3px;
+      border-radius: 2px;
+      display: inline-block;
+    }
+
+    .swatch-box {
+      width: 11px;
+      height: 11px;
+      border-radius: 2px;
+      display: inline-block;
+    }
+
+    .sub-controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px 14px;
+      margin-top: 10px;
+      padding-top: 10px;
+      border-top: 1px solid var(--border-soft);
+      font-size: 0.78rem;
+    }
+
+    /* Side inspector */
+    .side-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      min-width: 0;
+    }
+
+    .metrics-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+    }
+
+    .metric-box {
+      background: var(--surface-alt);
+      border: 1px solid var(--border-soft);
+      border-radius: 9px;
+      padding: 8px 10px;
+    }
+
+    .metric-label {
+      font-size: 0.74rem;
+      color: var(--muted);
+    }
+
+    .metric-value {
+      font-size: 1.05rem;
+      font-weight: 700;
+      margin-top: 2px;
+    }
+
+    .step-banner {
+      margin-top: 10px;
+      padding: 8px 10px;
+      border-radius: 8px;
+      background: var(--surface-alt);
+      border-left: 3px solid var(--brand);
+      font-size: 0.8rem;
+      min-height: 44px;
+    }
+
+    .section-title {
+      font-size: 0.86rem;
+      font-weight: 700;
+      margin: 0 0 8px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .formula {
+      display: inline-block;
+      padding: 2px 7px;
+      border-radius: 6px;
+      background: var(--surface-alt);
+      border: 1px solid var(--border-soft);
+      font-size: 0.76rem;
+      color: var(--brand);
+    }
+
+    .principle-list {
+      margin: 6px 0 0;
+      padding-left: 18px;
+      font-size: 0.81rem;
+      color: var(--muted);
+    }
+
+    .principle-list li {
+      margin-bottom: 4px;
+    }
+
+    .principle-list strong {
+      color: var(--text);
+    }
+
+    #subCanvas {
+      width: 100%;
+      height: 190px;
+      display: block;
+      border-radius: 8px;
+      border: 1px solid var(--border-soft);
+    }
+
+    .compare-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.78rem;
+    }
+
+    .compare-table th, .compare-table td {
+      text-align: left;
+      padding: 6px 6px;
+      border-bottom: 1px solid var(--border-soft);
+    }
+
+    .compare-table th {
+      color: var(--muted);
+      font-weight: 600;
+    }
+
+    .badge {
+      display: inline-block;
+      padding: 1px 6px;
+      border-radius: 999px;
+      font-size: 0.72rem;
+      font-weight: 600;
+    }
+
+    .badge-ok { background: rgba(16, 185, 129, 0.16); color: var(--ok); }
+    .badge-warn { background: rgba(245, 158, 11, 0.18); color: var(--warn); }
+    .badge-err { background: rgba(239, 68, 68, 0.16); color: var(--danger); }
+
+    .hidden { display: none !important; }
+
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+
+    .hint-bar {
+      font-size: 0.75rem;
+      color: var(--muted);
+      margin-top: 6px;
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header>
+      <div class="title-group">
+        <h1>光伏无人机路径规划 · 四算法交互实验室</h1>
+        <p>Dijkstra · A* · Theta* · RRT*（含样条平滑与精确 AABB 净空检测，纯前端离线可运行）</p>
+      </div>
+      <div class="header-actions">
+        <label class="control-inline">
+          地图
+          <select id="mapPreset" aria-label="选择预设地图">
+            <option value="week02">第 2 周基准图 (20×20)</option>
+            <option value="week01">第 1 周首课图 (4×5)</option>
+            <option value="narrow">双窄门障碍 (20×20)</option>
+            <option value="empty">空旷地图 (20×20)</option>
+          </select>
+        </label>
+        <button id="themeToggle" type="button" aria-label="切换明暗主题">切换明暗</button>
+      </div>
+    </header>
+
+    <!-- 4 Algorithms + Compare All -->
+    <nav class="tabs" role="tablist" aria-label="路径规划算法切换">
+      <button class="tab-btn active-pill" role="tab" aria-selected="true" data-algo="dijkstra">
+        <span class="dot" style="background:#0891b2"></span>1. Dijkstra
+      </button>
+      <button class="tab-btn" role="tab" aria-selected="false" data-algo="astar">
+        <span class="dot" style="background:#2563eb"></span>2. A*
+      </button>
+      <button class="tab-btn" role="tab" aria-selected="false" data-algo="theta">
+        <span class="dot" style="background:#059669"></span>3. Theta*
+      </button>
+      <button class="tab-btn" role="tab" aria-selected="false" data-algo="rrt">
+        <span class="dot" style="background:#ea580c"></span>4. RRT*
+      </button>
+      <button class="tab-btn" role="tab" aria-selected="false" data-algo="compare">
+        <span class="dot" style="background:#8b5cf6"></span>四算法同场对比
+      </button>
+    </nav>
+
+    <main class="workspace">
+      <!-- Left: Interactive Map & Playback -->
+      <section class="card" aria-label="地图与动画区">
+        <div class="toolbar">
+          <div class="btn-group">
+            <button id="btnPlay" class="primary" type="button">播放</button>
+            <button id="btnStep" type="button">单步</button>
+            <button id="btnSkip" type="button">直达结果</button>
+            <button id="btnRewireJump" class="hidden" type="button">跳至下次重连</button>
+            <button id="btnReset" type="button">重播</button>
+          </div>
+          <label class="control-inline">
+            速度
+            <input id="speedSlider" type="range" min="1" max="10" value="6" />
+          </label>
+        </div>
+
+        <div class="canvas-wrap">
+          <canvas id="mainCanvas" aria-label="二维路径规划画布"></canvas>
+        </div>
+
+        <div class="hint-bar" id="hoverInfo">提示：可直接点击或拖拽画布编辑障碍，或切换下方画笔移动起终点。</div>
+
+        <!-- Edit & Algorithm Extra Controls -->
+        <div class="sub-controls">
+          <div class="btn-group" role="group" aria-label="地图编辑画笔">
+            <button type="button" class="tool-btn active-pill" data-tool="wall">画/擦障碍</button>
+            <button type="button" class="tool-btn" data-tool="start">移起点</button>
+            <button type="button" class="tool-btn" data-tool="goal">移终点</button>
+          </div>
+
+          <!-- RRT* controls -->
+          <div id="rrtControls" class="btn-group hidden">
+            <label class="control-inline">
+              重连半径 <span id="radVal" class="mono">3.5m</span>
+              <input id="radSlider" type="range" min="1.5" max="5.0" step="0.5" value="3.5" />
+            </label>
+            <label class="control-inline">
+              种子
+              <input id="seedInput" type="number" min="0" max="9999" value="42" style="width:66px;padding:4px 6px;" />
+            </label>
+            <button id="btnRandSeed" type="button">换种子</button>
+          </div>
+
+          <!-- Spline smoothing overlay -->
+          <div id="splineControls" class="btn-group">
+            <label class="control-inline">
+              叠加样条平滑
+              <select id="splineMode">
+                <option value="none">关闭</option>
+                <option value="cubic">自然三次样条（易过冲）</option>
+                <option value="bspline0">三次 B 样条（未加密）</option>
+                <option value="bsplineSafe">安全加密 B 样条（≥0.25m）</option>
+              </select>
+            </label>
+          </div>
+        </div>
+
+        <div class="legend" id="legendBox"></div>
+      </section>
+
+      <!-- Right: Metrics, Live Explanation, Secondary Chart / Comparison -->
+      <aside class="side-stack">
+        <section class="card">
+          <div class="section-title">
+            <span>实时指标</span>
+            <span id="statusBadge" class="badge badge-ok">就绪</span>
+          </div>
+          <div class="metrics-grid">
+            <div class="metric-box">
+              <div class="metric-label">当前路径长度</div>
+              <div id="mLen" class="metric-value mono">—</div>
+            </div>
+            <div class="metric-box">
+              <div class="metric-label" id="mExpLabel">已展开节点</div>
+              <div id="mExp" class="metric-value mono">0</div>
+            </div>
+            <div class="metric-box">
+              <div class="metric-label">纯计算耗时</div>
+              <div id="mTime" class="metric-value mono">—</div>
+            </div>
+            <div class="metric-box">
+              <div class="metric-label">最小障碍净空</div>
+              <div id="mClr" class="metric-value mono">—</div>
+            </div>
+          </div>
+          <div id="stepBanner" class="step-banner" aria-live="polite"></div>
+        </section>
+
+        <!-- Dynamic secondary panel: Comparison Table OR Convergence / Clearance Chart -->
+        <section class="card" id="chartCard">
+          <div class="section-title">
+            <span id="subChartTitle">算法对比指标</span>
+            <span id="subChartTag" class="formula mono">20×20 · 1.0 m/格</span>
+          </div>
+          <div id="compareTableWrap" class="hidden">
+            <table class="compare-table">
+              <thead>
+                <tr>
+                  <th>算法</th>
+                  <th>长度 (m)</th>
+                  <th>展开/迭代</th>
+                  <th>耗时 (ms)</th>
+                </tr>
+              </thead>
+              <tbody id="compareTbody"></tbody>
+            </table>
+          </div>
+          <canvas id="subCanvas" width="420" height="190"></canvas>
+        </section>
+
+        <section class="card">
+          <div class="section-title">
+            <span id="principleTitle">算法原理速记</span>
+            <span id="principleFormula" class="formula mono"></span>
+          </div>
+          <ul id="principleList" class="principle-list"></ul>
+        </section>
+      </aside>
+    </main>
+  </div>
+
+  <script>
+    "use strict";
+
+    // =========================================================================
+    // 1. Theme toggle (Modern Web Guidance: meta[name="color-scheme"] + light dark)
+    // =========================================================================
+    const metaScheme = document.querySelector('meta[name="color-scheme"]');
+    const mediaDark = window.matchMedia("(prefers-color-scheme: dark)");
+
+    function isCurrentlyDark() {
+      const content = metaScheme.content;
+      if (content === "dark") return true;
+      if (content === "light") return false;
+      return mediaDark.matches;
+    }
+
+    function updateThemeButton() {
+      const dark = isCurrentlyDark();
+      const btn = document.getElementById("themeToggle");
+      btn.textContent = dark ? "切至浅色" : "切至深色";
+    }
+
+    document.getElementById("themeToggle").addEventListener("click", () => {
+      const target = isCurrentlyDark() ? "light" : "dark";
+      const systemPref = mediaDark.matches ? "dark" : "light";
+      try {
+        if (target === systemPref) {
+          localStorage.removeItem("color-scheme");
+          metaScheme.content = "light dark";
+        } else {
+          localStorage.setItem("color-scheme", target);
+          metaScheme.content = target;
+        }
+      } catch (_) {
+        metaScheme.content = target;
+      }
+      updateThemeButton();
+      renderAll();
+    });
+
+    mediaDark.addEventListener("change", () => {
+      updateThemeButton();
+      renderAll();
+    });
+
+    window.addEventListener("storage", (e) => {
+      if (e.key === "color-scheme") {
+        metaScheme.content = e.newValue === "light" || e.newValue === "dark" ? e.newValue : "light dark";
+        updateThemeButton();
+        renderAll();
+      }
+    });
+
+    // =========================================================================
+    // 2. Map Presets & Exact AABB Clearance Geometry (matches week01 & week02)
+    // =========================================================================
+    const PRESETS = {
+      week02() {
+        const rows = 20, cols = 20;
+        const grid = Array.from({ length: rows }, () => new Uint8Array(cols));
+        for (let r = 0; r <= 12; r++) for (let c = 5; c <= 6; c++) grid[r][c] = 1;
+        for (let r = 6; r <= 19; r++) for (let c = 11; c <= 12; c++) grid[r][c] = 1;
+        for (let r = 10; r <= 13; r++) for (let c = 15; c <= 17; c++) grid[r][c] = 1;
+        return { rows, cols, grid, start: [1, 1], goal: [18, 18] };
+      },
+      week01() {
+        const raw = ["S.#..", ".#...", ".#..G", "....."];
+        const rows = raw.length, cols = raw[0].length;
+        const grid = raw.map(row => Uint8Array.from(row, ch => ch === "#" ? 1 : 0));
+        return { rows, cols, grid, start: [0, 0], goal: [2, 4] };
+      },
+      narrow() {
+        const rows = 20, cols = 20;
+        const grid = Array.from({ length: rows }, () => new Uint8Array(cols));
+        for (let r = 0; r < 20; r++) {
+          if (r < 7 || r > 9) grid[r][6] = 1;
+          if (r < 12 || r > 14) grid[r][13] = 1;
+        }
+        for (let r = 3; r <= 5; r++) for (let c = 9; c <= 10; c++) grid[r][c] = 1;
+        for (let r = 15; r <= 17; r++) for (let c = 2; c <= 3; c++) grid[r][c] = 1;
+        return { rows, cols, grid, start: [2, 1], goal: [17, 18] };
+      },
+      empty() {
+        const rows = 20, cols = 20;
+        const grid = Array.from({ length: rows }, () => new Uint8Array(cols));
+        return { rows, cols, grid, start: [2, 2], goal: [17, 17] };
+      }
+    };
+
+    let mapState = PRESETS.week02();
+    let obstaclesCache = [];
+
+    function rebuildObstacles() {
+      obstaclesCache = [];
+      for (let r = 0; r < mapState.rows; r++) {
+        for (let c = 0; c < mapState.cols; c++) {
+          if (mapState.grid[r][c] === 1) obstaclesCache.push([r, c]);
+        }
+      }
+    }
+
+    function dist(a, b) {
+      return Math.hypot(a[0] - b[0], a[1] - b[1]);
+    }
+
+    function pathLength(pts) {
+      if (!pts || pts.length < 2) return 0;
+      let total = 0;
+      for (let i = 1; i < pts.length; i++) total += dist(pts[i - 1], pts[i]);
+      return total;
+    }
+
+    function pointToAabbSigned(r, c, rMin, rMax, cMin, cMax) {
+      const dr = Math.max(rMin - r, 0, r - rMax);
+      const dc = Math.max(cMin - c, 0, c - cMax);
+      if (dr > 0 || dc > 0) return Math.hypot(dr, dc);
+      return -Math.min(r - rMin, rMax - r, c - cMin, cMax - c);
+    }
+
+    function pointToSegmentDist(p, a, b) {
+      const dr = b[0] - a[0], dc = b[1] - a[1];
+      const lenSq = dr * dr + dc * dc;
+      if (lenSq === 0) return dist(p, a);
+      const t = Math.max(0, Math.min(1, ((p[0] - a[0]) * dr + (p[1] - a[1]) * dc) / lenSq));
+      return Math.hypot(p[0] - (a[0] + t * dr), p[1] - (a[1] + t * dc));
+    }
+
+    function segIntersectsAabb(a, b, rMin, rMax, cMin, cMax) {
+      const dr = b[0] - a[0], dc = b[1] - a[1];
+      let t0 = 0, t1 = 1;
+      for (const [o, d, lo, hi] of [[a[0], dr, rMin, rMax], [a[1], dc, cMin, cMax]]) {
+        if (d === 0) {
+          if (o < lo || o > hi) return false;
+        } else {
+          let p1 = (lo - o) / d, p2 = (hi - o) / d;
+          if (p1 > p2) { const tmp = p1; p1 = p2; p2 = tmp; }
+          if (p1 > t0) t0 = p1;
+          if (p2 < t1) t1 = p2;
+          if (t0 > t1) return false;
+        }
+      }
+      return true;
+    }
+
+    function pointInBounds(p) {
+      return p[0] >= -0.5 && p[0] <= mapState.rows - 0.5 && p[1] >= -0.5 && p[1] <= mapState.cols - 0.5;
+    }
+
+    function pointClearance(p) {
+      const oob = Math.max(-0.5 - p[0], p[0] - (mapState.rows - 0.5), -0.5 - p[1], p[1] - (mapState.cols - 0.5));
+      if (oob > 0) return -oob;
+      if (obstaclesCache.length === 0) return Infinity;
+      let best = Infinity;
+      for (let i = 0; i < obstaclesCache.length; i++) {
+        const [or, oc] = obstaclesCache[i];
+        const d = pointToAabbSigned(p[0], p[1], or - 0.5, or + 0.5, oc - 0.5, oc + 0.5);
+        if (d < best) best = d;
+      }
+      return best;
+    }
+
+    function segmentClearance(a, b) {
+      if (!pointInBounds(a) || !pointInBounds(b)) {
+        return Math.min(pointClearance(a), pointClearance(b));
+      }
+      if (obstaclesCache.length === 0) return Infinity;
+      const srMin = Math.min(a[0], b[0]), srMax = Math.max(a[0], b[0]);
+      const scMin = Math.min(a[1], b[1]), scMax = Math.max(a[1], b[1]);
+      let best = Infinity;
+      for (let i = 0; i < obstaclesCache.length; i++) {
+        const [or, oc] = obstaclesCache[i];
+        const rMin = or - 0.5, rMax = or + 0.5, cMin = oc - 0.5, cMax = oc + 0.5;
+        if (best > 0) {
+          const bdr = Math.max(rMin - srMax, 0, srMin - rMax);
+          const bdc = Math.max(cMin - scMax, 0, scMin - cMax);
+          if (bdr >= best || bdc >= best) continue;
+        }
+        if (segIntersectsAabb(a, b, rMin, rMax, cMin, cMax)) {
+          const da = pointToAabbSigned(a[0], a[1], rMin, rMax, cMin, cMax);
+          const db = pointToAabbSigned(b[0], b[1], rMin, rMax, cMin, cMax);
+          const d = Math.min(0, da, db);
+          if (d < best) best = d;
+          continue;
+        }
+        const da = pointToAabbSigned(a[0], a[1], rMin, rMax, cMin, cMax);
+        const db = pointToAabbSigned(b[0], b[1], rMin, rMax, cMin, cMax);
+        const d = Math.min(
+          da, db,
+          pointToSegmentDist([rMin, cMin], a, b),
+          pointToSegmentDist([rMin, cMax], a, b),
+          pointToSegmentDist([rMax, cMin], a, b),
+          pointToSegmentDist([rMax, cMax], a, b)
+        );
+        if (d < best) best = d;
+      }
+      return best;
+    }
+
+    function segmentIsFree(a, b, margin = 0) {
+      return segmentClearance(a, b) > margin;
+    }
+
+    // =========================================================================
+    // 3. Four Path Planning Algorithms (exact mirrors of week01 & week02 Python)
+    // =========================================================================
+    class MinHeap {
+      constructor() { this.data = []; }
+      push(item) {
+        const d = this.data;
+        d.push(item);
+        let i = d.length - 1;
+        while (i > 0) {
+          const p = (i - 1) >> 1;
+          if (d[p][0] < d[i][0] || (d[p][0] === d[i][0] && d[p][1] <= d[i][1])) break;
+          const tmp = d[p]; d[p] = d[i]; d[i] = tmp;
+          i = p;
+        }
+      }
+      pop() {
+        const d = this.data;
+        const top = d[0];
+        const last = d.pop();
+        if (d.length > 0) {
+          d[0] = last;
+          let i = 0;
+          const n = d.length;
+          while (true) {
+            let s = i, l = 2 * i + 1, r = 2 * i + 2;
+            if (l < n && (d[l][0] < d[s][0] || (d[l][0] === d[s][0] && d[l][1] < d[s][1]))) s = l;
+            if (r < n && (d[r][0] < d[s][0] || (d[r][0] === d[s][0] && d[r][1] < d[s][1]))) s = r;
+            if (s === i) break;
+            const tmp = d[i]; d[i] = d[s]; d[s] = tmp;
+            i = s;
+          }
+        }
+        return top;
+      }
+      get size() { return this.data.length; }
+    }
+
+    function cellKey(r, c) { return r * mapState.cols + c; }
+
+    function cardinalNeighbors(r, c) {
+      const out = [];
+      for (const [dr, dc] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) {
+        const nr = r + dr, nc = c + dc;
+        if (nr >= 0 && nr < mapState.rows && nc >= 0 && nc < mapState.cols && mapState.grid[nr][nc] === 0) {
+          out.push([nr, nc]);
+        }
+      }
+      return out;
+    }
+
+    // Exact integer cross-multiplication line-of-sight from week01/theta_star
+    function thetaLineOfSight(start, goal) {
+      const isFree = (r, c) =>
+        r >= 0 && r < mapState.rows && c >= 0 && c < mapState.cols && mapState.grid[r][c] === 0;
+      let [r, c] = start;
+      const [gr, gc] = goal;
+      const rCount = Math.abs(gr - r), cCount = Math.abs(gc - c);
+      const stepR = gr > r ? 1 : -1, stepC = gc > c ? 1 : -1;
+      let crossedR = 0, crossedC = 0;
+      if (!isFree(r, c)) return false;
+      while (r !== gr || c !== gc) {
+        const rc = (2 * crossedR + 1) * cCount;
+        const cc = (2 * crossedC + 1) * rCount;
+        if (rc === cc) {
+          if (!(isFree(r + stepR, c) && isFree(r, c + stepC))) return false;
+        }
+        if (rc <= cc) { r += stepR; crossedR++; }
+        if (cc <= rc) { c += stepC; crossedC++; }
+        if (!isFree(r, c)) return false;
+      }
+      return true;
+    }
+
+    function runDijkstraOrAStar(useHeuristic) {
+      const t0 = performance.now();
+      const [sr, sc] = mapState.start;
+      const [gr, gc] = mapState.goal;
+      const h = (r, c) => useHeuristic ? Math.abs(r - gr) + Math.abs(c - gc) : 0;
+
+      const heap = new MinHeap();
+      let seq = 0;
+      const startKey = cellKey(sr, sc);
+      const bestG = new Map([[startKey, 0]]);
+      const parent = new Map();
+      const steps = [];
+      let foundPath = null;
+
+      heap.push([h(sr, sc), seq++, 0, sr, sc]);
+
+      while (heap.size > 0) {
+        const [f, , g, r, c] = heap.pop();
+        const k = cellKey(r, c);
+        if (g !== bestG.get(k)) continue;
+        const pKey = parent.has(k) ? parent.get(k) : null;
+        const pPt = pKey !== null ? [Math.floor(pKey / mapState.cols), pKey % mapState.cols] : null;
+        steps.push({ r, c, g, h: h(r, c), f, parent: pPt });
+
+        if (r === gr && c === gc) {
+          const path = [[gr, gc]];
+          let cur = k;
+          while (cur !== startKey) {
+            cur = parent.get(cur);
+            path.push([Math.floor(cur / mapState.cols), cur % mapState.cols]);
+          }
+          path.reverse();
+          foundPath = path;
+          break;
+        }
+
+        const nextG = g + 1;
+        for (const [nr, nc] of cardinalNeighbors(r, c)) {
+          const nk = cellKey(nr, nc);
+          if (nextG < (bestG.has(nk) ? bestG.get(nk) : Infinity)) {
+            bestG.set(nk, nextG);
+            parent.set(nk, k);
+            heap.push([nextG + h(nr, nc), seq++, nextG, nr, nc]);
+          }
+        }
+      }
+      const timeMs = performance.now() - t0;
+      return {
+        algo: useHeuristic ? "astar" : "dijkstra",
+        path: foundPath,
+        steps,
+        timeMs,
+        length: foundPath ? pathLength(foundPath) : null,
+      };
+    }
+
+    function runThetaStar() {
+      const t0 = performance.now();
+      const [sr, sc] = mapState.start;
+      const [gr, gc] = mapState.goal;
+      const h = (r, c) => Math.hypot(r - gr, c - gc);
+
+      const heap = new MinHeap();
+      let seq = 0;
+      const startKey = cellKey(sr, sc);
+      const bestG = new Map([[startKey, 0]]);
+      const parent = new Map([[startKey, startKey]]);
+      const closed = new Set();
+      const steps = [];
+      let foundPath = null;
+
+      heap.push([h(sr, sc), seq++, sr, sc]);
+
+      while (heap.size > 0) {
+        const [, , r, c] = heap.pop();
+        const k = cellKey(r, c);
+        if (closed.has(k)) continue;
+        closed.add(k);
+        const pk = parent.get(k);
+        const pPt = [Math.floor(pk / mapState.cols), pk % mapState.cols];
+        const g = bestG.get(k);
+        const losChecks = [];
+
+        if (r === gr && c === gc) {
+          steps.push({ r, c, g, h: 0, f: g, parent: pPt, losChecks });
+          const path = [[gr, gc]];
+          let cur = k;
+          while (cur !== startKey) {
+            cur = parent.get(cur);
+            path.push([Math.floor(cur / mapState.cols), cur % mapState.cols]);
+          }
+          path.reverse();
+          foundPath = path;
+          break;
+        }
+
+        for (const [nr, nc] of cardinalNeighbors(r, c)) {
+          const nk = cellKey(nr, nc);
+          if (closed.has(nk)) continue;
+          const visible = thetaLineOfSight(pPt, [nr, nc]);
+          losChecks.push({ from: pPt, to: [nr, nc], ok: visible });
+          const prevKey = visible ? pk : k;
+          const prevPt = visible ? pPt : [r, c];
+          const candG = bestG.get(prevKey) + dist(prevPt, [nr, nc]);
+          if (candG < (bestG.has(nk) ? bestG.get(nk) : Infinity)) {
+            bestG.set(nk, candG);
+            parent.set(nk, prevKey);
+            heap.push([candG + h(nr, nc), seq++, nr, nc]);
+          }
+        }
+        steps.push({ r, c, g, h: h(r, c), f: g + h(r, c), parent: pPt, losChecks });
+      }
+      const timeMs = performance.now() - t0;
+      return {
+        algo: "theta",
+        path: foundPath,
+        steps,
+        timeMs,
+        length: foundPath ? pathLength(foundPath) : null,
+      };
+    }
+
+    function mulberry32(seed) {
+      let a = seed >>> 0;
+      return function () {
+        a |= 0;
+        a = (a + 0x6D2B79F5) | 0;
+        let t = Math.imul(a ^ (a >>> 15), 1 | a);
+        t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+      };
+    }
+
+    function runRRTStar(seed, rewireRadius) {
+      const t0 = performance.now();
+      const start = [mapState.start[0], mapState.start[1]];
+      const goal = [mapState.goal[0], mapState.goal[1]];
+      const maxIter = Math.max(mapState.rows, mapState.cols) <= 8 ? 350 : 900;
+      const stepSize = Math.max(mapState.rows, mapState.cols) <= 8 ? 1.1 : 1.8;
+      const goalTol = stepSize;
+      const goalBias = 0.10;
+
+      const rng = mulberry32(seed);
+      const nodes = [start];
+      const parents = [-1];
+      const costs = [0];
+      const children = [new Set()];
+      const goalCands = [];
+      const steps = [];
+      const costCurve = [];
+      let totalRewires = 0;
+
+      function traceBest() {
+        let bestIdx = -1, bestCost = Infinity;
+        for (const idx of goalCands) {
+          const c = costs[idx] + dist(nodes[idx], goal);
+          if (c < bestCost) { bestCost = c; bestIdx = idx; }
+        }
+        if (bestIdx === -1) return { path: null, cost: null };
+        const path = [];
+        let cur = bestIdx;
+        while (cur !== -1) { path.push(nodes[cur]); cur = parents[cur]; }
+        path.reverse();
+        if (dist(path[path.length - 1], goal) > 1e-6) path.push(goal);
+        return { path, cost: bestCost };
+      }
+
+      function propagate(rootIdx) {
+        const q = [rootIdx];
+        while (q.length) {
+          const cur = q.shift();
+          for (const ch of children[cur]) {
+            costs[ch] = costs[cur] + dist(nodes[cur], nodes[ch]);
+            q.push(ch);
+          }
+        }
+      }
+
+      for (let iter = 1; iter <= maxIter; iter++) {
+        const sample = rng() < goalBias
+          ? [goal[0], goal[1]]
+          : [rng() * (mapState.rows - 1), rng() * (mapState.cols - 1)];
+
+        let nearest = 0, nearD = Infinity;
+        for (let i = 0; i < nodes.length; i++) {
+          const d = dist(nodes[i], sample);
+          if (d < nearD) { nearD = d; nearest = i; }
+        }
+        const nPt = nodes[nearest];
+        const newPt = nearD <= stepSize || nearD === 0
+          ? sample
+          : [nPt[0] + (sample[0] - nPt[0]) * stepSize / nearD, nPt[1] + (sample[1] - nPt[1]) * stepSize / nearD];
+
+        if (dist(nPt, newPt) <= 1e-6 || !segmentIsFree(nPt, newPt, 0)) {
+          const bg = traceBest();
+          if (bg.cost !== null) costCurve.push([iter, bg.cost]);
+          steps.push({
+            iter, sample, nearest, newPt, added: false, newIdx: -1,
+            bestParent: -1, parentChanged: false, rewired: [],
+            rewireTotal: totalRewires, bestCost: bg.cost, bestPath: bg.path
+          });
+          continue;
+        }
+
+        const nbrs = [];
+        for (let i = 0; i < nodes.length; i++) {
+          if (dist(nodes[i], newPt) <= rewireRadius) nbrs.push(i);
+        }
+
+        let bestParent = nearest;
+        let bestCost = costs[nearest] + dist(nPt, newPt);
+        for (const idx of nbrs) {
+          if (idx === nearest) continue;
+          const c = costs[idx] + dist(nodes[idx], newPt);
+          if (c < bestCost && segmentIsFree(nodes[idx], newPt, 0)) {
+            bestParent = idx;
+            bestCost = c;
+          }
+        }
+
+        const newIdx = nodes.length;
+        nodes.push(newPt);
+        parents.push(bestParent);
+        costs.push(bestCost);
+        children.push(new Set());
+        children[bestParent].add(newIdx);
+
+        const rewired = [];
+        for (const idx of nbrs) {
+          if (idx === bestParent || idx === 0) continue;
+          const throughNew = bestCost + dist(newPt, nodes[idx]);
+          if (throughNew + 1e-9 < costs[idx] && segmentIsFree(newPt, nodes[idx], 0)) {
+            const oldP = parents[idx];
+            children[oldP].delete(idx);
+            parents[idx] = newIdx;
+            children[newIdx].add(idx);
+            costs[idx] = throughNew;
+            propagate(idx);
+            rewired.push([idx, oldP, newIdx]);
+            totalRewires++;
+          }
+        }
+
+        if (dist(newPt, goal) <= goalTol && segmentIsFree(newPt, goal, 0)) {
+          goalCands.push(newIdx);
+        }
+
+        const bg = traceBest();
+        if (bg.cost !== null) costCurve.push([iter, bg.cost]);
+        steps.push({
+          iter, sample, nearest, newPt, added: true, newIdx,
+          bestParent, parentChanged: bestParent !== nearest, rewired,
+          rewireTotal: totalRewires, bestCost: bg.cost, bestPath: bg.path
+        });
+      }
+
+      const finalBest = traceBest();
+      const timeMs = performance.now() - t0;
+      return {
+        algo: "rrt",
+        path: finalBest.path,
+        length: finalBest.cost,
+        nodes,
+        steps,
+        costCurve,
+        totalRewires,
+        timeMs,
+        maxIter,
+      };
+    }
+
+    // =========================================================================
+    // 4. Spline Smoothers & Exact Continuous Clearance (matches week02/smoothing)
+    // =========================================================================
+    function simplifyCollinear(pts, eps = 1e-9) {
+      const dedup = [];
+      for (const p of pts) {
+        if (!dedup.length || dist(dedup[dedup.length - 1], p) > eps) dedup.push([p[0], p[1]]);
+      }
+      if (dedup.length <= 2) return dedup;
+      const out = [dedup[0]];
+      for (let i = 1; i < dedup.length - 1; i++) {
+        const prev = out[out.length - 1], mid = dedup[i], nxt = dedup[i + 1];
+        const v1r = mid[0] - prev[0], v1c = mid[1] - prev[1];
+        const v2r = nxt[0] - mid[0], v2c = nxt[1] - mid[1];
+        const cross = Math.abs(v1r * v2c - v1c * v2r);
+        const dot = v1r * v2r + v1c * v2c;
+        const scale = dist(prev, mid) * dist(mid, nxt);
+        if (cross <= eps * scale && dot >= 0) continue;
+        out.push(mid);
+      }
+      out.push(dedup[dedup.length - 1]);
+      return out;
+    }
+
+    function solveNaturalCubic1D(t, y) {
+      const n = t.length;
+      if (n <= 2) return new Array(n).fill(0);
+      const h = [];
+      for (let i = 0; i < n - 1; i++) h.push(t[i + 1] - t[i]);
+      const m = n - 2;
+      const lo = new Array(m).fill(0), dg = new Array(m).fill(0), up = new Array(m).fill(0), rhs = new Array(m).fill(0);
+      for (let i = 0; i < m; i++) {
+        lo[i] = i > 0 ? h[i] : 0;
+        dg[i] = 2 * (h[i] + h[i + 1]);
+        up[i] = i < m - 1 ? h[i + 1] : 0;
+        rhs[i] = 6 * ((y[i + 2] - y[i + 1]) / h[i + 1] - (y[i + 1] - y[i]) / h[i]);
+      }
+      for (let i = 1; i < m; i++) {
+        const f = lo[i] / dg[i - 1];
+        dg[i] -= f * up[i - 1];
+        rhs[i] -= f * rhs[i - 1];
+      }
+      const x = new Array(m).fill(0);
+      x[m - 1] = rhs[m - 1] / dg[m - 1];
+      for (let i = m - 2; i >= 0; i--) x[i] = (rhs[i] - up[i] * x[i + 1]) / dg[i];
+      return [0, ...x, 0];
+    }
+
+    function naturalCubicSpline(waypoints, perSeg = 24) {
+      const pts = simplifyCollinear(waypoints);
+      if (pts.length <= 1) return pts;
+      const t = [0];
+      for (let i = 0; i < pts.length - 1; i++) t.push(t[i] + dist(pts[i], pts[i + 1]));
+      const rs = pts.map(p => p[0]), cs = pts.map(p => p[1]);
+      const mr = solveNaturalCubic1D(t, rs), mc = solveNaturalCubic1D(t, cs);
+      const out = [];
+      for (let i = 0; i < pts.length - 1; i++) {
+        const h = t[i + 1] - t[i];
+        for (let k = 0; k < perSeg; k++) {
+          const u = (k / perSeg) * h, v = h - u;
+          const r = (mr[i] * v * v * v + mr[i + 1] * u * u * u) / (6 * h) + (rs[i] / h - mr[i] * h / 6) * v + (rs[i + 1] / h - mr[i + 1] * h / 6) * u;
+          const c = (mc[i] * v * v * v + mc[i + 1] * u * u * u) / (6 * h) + (cs[i] / h - mc[i] * h / 6) * v + (cs[i + 1] / h - mc[i + 1] * h / 6) * u;
+          out.push([r, c]);
+        }
+      }
+      out.push(pts[pts.length - 1]);
+      return out;
+    }
+
+    function subdividePolyline(pts) {
+      if (pts.length < 2) return pts;
+      const out = [pts[0]];
+      for (let i = 0; i < pts.length - 1; i++) {
+        out.push([(pts[i][0] + pts[i + 1][0]) * 0.5, (pts[i][1] + pts[i + 1][1]) * 0.5]);
+        out.push(pts[i + 1]);
+      }
+      return out;
+    }
+
+    function clampedBSpline(waypoints, samples = 220) {
+      const pts = [];
+      for (const p of waypoints) {
+        if (!pts.length || dist(pts[pts.length - 1], p) > 1e-9) pts.push([p[0], p[1]]);
+      }
+      const n = pts.length;
+      if (n <= 1) return pts;
+      const p = Math.min(3, n - 1);
+      const interior = n - p - 1;
+      const knots = [];
+      for (let i = 0; i <= p; i++) knots.push(0);
+      for (let i = 0; i < interior; i++) knots.push((i + 1) / (interior + 1));
+      for (let i = 0; i <= p; i++) knots.push(1);
+      const out = [];
+      for (let s = 0; s < samples; s++) {
+        if (s === 0) { out.push(pts[0]); continue; }
+        if (s === samples - 1) { out.push(pts[n - 1]); continue; }
+        const u = s / (samples - 1);
+        let k = p;
+        while (k < n - 1 && knots[k + 1] <= u) k++;
+        const d = [];
+        for (let j = 0; j <= p; j++) d.push([pts[j + k - p][0], pts[j + k - p][1]]);
+        for (let r = 1; r <= p; r++) {
+          for (let j = p; j >= r; j--) {
+            const denom = knots[j + 1 + k - r] - knots[j + k - p];
+            const a = denom === 0 ? 0 : (u - knots[j + k - p]) / denom;
+            d[j] = [(1 - a) * d[j - 1][0] + a * d[j][0], (1 - a) * d[j - 1][1] + a * d[j][1]];
+          }
+        }
+        out.push(d[p]);
+      }
+      return out;
+    }
+
+    function checkCurveClearance(curve, margin = 0.25) {
+      if (!curve || curve.length === 0) return null;
+      const arcs = [0];
+      for (let i = 1; i < curve.length; i++) arcs.push(arcs[i - 1] + dist(curve[i - 1], curve[i]));
+      const ptClr = curve.map(p => pointClearance(p));
+      const segClr = [];
+      for (let i = 0; i < curve.length - 1; i++) segClr.push(segmentClearance(curve[i], curve[i + 1]));
+      const eff = [];
+      let minVal = Infinity, worstIdx = 0;
+      for (let i = 0; i < curve.length; i++) {
+        let v = ptClr[i];
+        if (i > 0 && segClr[i - 1] < v) v = segClr[i - 1];
+        if (i < segClr.length && segClr[i] < v) v = segClr[i];
+        eff.push(v);
+        if (v < minVal) { minVal = v; worstIdx = i; }
+      }
+      return {
+        curve,
+        arcs,
+        clearances: eff,
+        minClr: minVal,
+        worstIdx,
+        length: arcs[arcs.length - 1],
+        collisionFree: minVal > 0,
+        safe: minVal >= margin,
+      };
+    }
+
+    function computeSplineOverlay(rawPath, mode) {
+      if (!rawPath || rawPath.length < 2 || mode === "none") return null;
+      const simplified = simplifyCollinear(rawPath);
+      if (mode === "cubic") {
+        return { label: "自然三次样条", color: "#ef4444", ...checkCurveClearance(naturalCubicSpline(simplified), 0.25) };
+      }
+      if (mode === "bspline0") {
+        return { label: "三次 B 样条 (subdiv=0)", color: "#3b82f6", ...checkCurveClearance(clampedBSpline(simplified), 0.25) };
+      }
+      let ctrl = simplified;
+      let rep = null;
+      let subdiv = 0;
+      for (let k = 0; k <= 4; k++) {
+        subdiv = k;
+        rep = checkCurveClearance(clampedBSpline(ctrl), 0.25);
+        if (rep.safe || k === 4) break;
+        ctrl = subdividePolyline(ctrl);
+      }
+      return { label: `安全 B 样条 (subdiv=${subdiv})`, color: "#10b981", ...rep };
+    }
+
+    // =========================================================================
+    // 5. App State & Playback Controller
+    // =========================================================================
+    const ALGO_DOCS = {
+      dijkstra: {
+        title: "Dijkstra · 无启发式一致代价搜索",
+        formula: "priority = g(n)",
+        points: [
+          "<strong>展开机制</strong>：优先队列只看起点累计步数 <code>g</code>，像水波一样按等步数逐层向外扩散。",
+          "<strong>最优性</strong>：边权非负时，终点出堆即保证四邻接最短路径，但会浪费大量算力在反方向格点上。",
+          "<strong>观察重点</strong>：切换到 A* 对比「展开节点数」的巨大差距。"
+        ]
+      },
+      astar: {
+        title: "A* · 启发式定向图搜索",
+        formula: "f(n) = g(n) + h(n)",
+        points: [
+          "<strong>启发函数</strong>：四邻接单位步长下取曼哈顿距离 <code>h = |Δr| + |Δc|</code>，满足可采纳且一致。",
+          "<strong>搜索特性</strong>：在保持与 Dijkstra 完全相同的最短步数前提下，优先朝目标方向推进。",
+          "<strong>几何局限</strong>：受限于 4 方向网格边，拐弯呈 90° 阶梯状，实际欧氏航程偏长。"
+        ]
+      },
+      theta: {
+        title: "Basic Theta* · 任意角度视线拉直",
+        formula: "LOS(parent(s), s') ? 直连 : 经 s",
+        points: [
+          "<strong>视线检测</strong>：展开邻居时先检查当前节点的父节点能否直线到达，使用整数交叉相乘精确拒擦障碍角。",
+          "<strong>优势</strong>：航点可直接跨越多个格子，大幅减少转折和总航程（基准图上 50.0 m → 41.6 m）。",
+          "<strong>观察重点</strong>：单步播放时可看到青绿（通视）/ 红色（遮挡）的实时视线检测射线。"
+        ]
+      },
+      rrt: {
+        title: "RRT* · 连续空间渐近最优采样树",
+        formula: "Sample → Steer → Parent → Rewire",
+        points: [
+          "<strong>邻域选父</strong>：新节点在半径 <code>R</code> 的虚线圆内选累计代价最小的可见父节点，而不盲从最近邻。",
+          "<strong>局部重连（洋红边）</strong>：若邻居改由新节点中转更短，就改写父指针并向下传播更新整棵子树代价。",
+          "<strong>观察重点</strong>：点「跳至下次重连」观察树分支如何不断被拉直，路径长度甚至短于格心约束的 Theta*。"
+        ]
+      },
+      compare: {
+        title: "四算法同场对比 · 选型权衡",
+        formula: "最优性 vs 航程 vs 实时性",
+        points: [
+          "<strong>Dijkstra vs A*</strong>：两者四邻接路径长度相同，但 A* 的展开格子大幅减少、速度更快。",
+          "<strong>Theta* vs A*</strong>：仅增加轻微视线检测耗时（约 1~2 ms），即可消除网格阶梯、明显缩短航程。",
+          "<strong>RRT* vs 图搜索</strong>：在连续空间不受格心限制可找到更短绕角路径，但采样耗时明显高于二维图搜索。"
+        ]
+      }
+    };
+
+    let currentAlgo = "dijkstra";
+    let currentTool = "wall";
+    let splineMode = "none";
+    let rrtRadius = 3.5;
+    let rrtSeed = 42;
+    let results = {};
+    let frameIdx = 0;
+    let playing = false;
+    let rafId = null;
+    let lastTick = 0;
+    let dragWallValue = null;
+    let pointerDown = false;
+
+    function recomputeAll(keepEndFrame = false) {
+      rebuildObstacles();
+      results = {
+        dijkstra: runDijkstraOrAStar(false),
+        astar: runDijkstraOrAStar(true),
+        theta: runThetaStar(),
+        rrt: runRRTStar(rrtSeed, rrtRadius),
+      };
+      const maxF = maxFrameForCurrent();
+      frameIdx = keepEndFrame ? maxF : (currentAlgo === "compare" ? maxF : 0);
+      if (currentAlgo !== "compare" && !keepEndFrame) {
+        // Start with a short initial preview so the canvas isn't blank
+        frameIdx = currentAlgo === "rrt" ? Math.min(260, maxF) : maxF;
+      }
+      updateUIChrome();
+      renderAll();
+    }
+
+    function maxFrameForCurrent() {
+      if (currentAlgo === "compare") return 1;
+      const res = results[currentAlgo];
+      return res ? res.steps.length : 0;
+    }
+
+    function stopPlay() {
+      playing = false;
+      if (rafId !== null) { cancelAnimationFrame(rafId); rafId = null; }
+      document.getElementById("btnPlay").textContent = "播放";
+    }
+
+    function startPlay() {
+      if (currentAlgo === "compare") return;
+      const maxF = maxFrameForCurrent();
+      if (frameIdx >= maxF) frameIdx = 0;
+      playing = true;
+      document.getElementById("btnPlay").textContent = "暂停";
+      lastTick = performance.now();
+      const loop = (now) => {
+        if (!playing) return;
+        const speed = Number(document.getElementById("speedSlider").value);
+        const interval = currentAlgo === "rrt" ? Math.max(12, 95 - speed * 8) : Math.max(16, 220 - speed * 20);
+        if (now - lastTick >= interval) {
+          lastTick = now;
+          const stepChunk = currentAlgo === "rrt" ? Math.max(1, Math.floor(speed * 1.4)) : (speed >= 9 ? 3 : 1);
+          frameIdx = Math.min(maxFrameForCurrent(), frameIdx + stepChunk);
+          renderAll();
+          if (frameIdx >= maxFrameForCurrent()) {
+            stopPlay();
+            return;
+          }
+        }
+        rafId = requestAnimationFrame(loop);
+      };
+      rafId = requestAnimationFrame(loop);
+    }
+
+    function updateUIChrome() {
+      const isRrt = currentAlgo === "rrt";
+      const isCompare = currentAlgo === "compare";
+      document.getElementById("btnRewireJump").classList.toggle("hidden", !isRrt);
+      document.getElementById("rrtControls").classList.toggle("hidden", !(isRrt || isCompare));
+      document.getElementById("splineControls").classList.toggle("hidden", isCompare);
+      document.getElementById("btnPlay").disabled = isCompare;
+      document.getElementById("btnStep").disabled = isCompare;
+      document.getElementById("btnSkip").disabled = isCompare;
+      document.getElementById("btnReset").disabled = isCompare;
+
+      const doc = ALGO_DOCS[currentAlgo];
+      document.getElementById("principleTitle").textContent = doc.title;
+      document.getElementById("principleFormula").textContent = doc.formula;
+      document.getElementById("principleList").innerHTML = doc.points.map(p => `<li>${p}</li>`).join("");
+
+      // Legend items
+      const legendItems = [];
+      if (isCompare) {
+        legendItems.push(
+          `<span class="legend-item"><span class="swatch-line" style="background:#0891b2"></span>Dijkstra</span>`,
+          `<span class="legend-item"><span class="swatch-line" style="background:#2563eb"></span>A*</span>`,
+          `<span class="legend-item"><span class="swatch-line" style="background:#059669"></span>Theta*</span>`,
+          `<span class="legend-item"><span class="swatch-line" style="background:#ea580c"></span>RRT*</span>`
+        );
+      } else if (isRrt) {
+        legendItems.push(
+          `<span class="legend-item"><span class="swatch-line" style="background:#38bdf8"></span>RRT* 树</span>`,
+          `<span class="legend-item"><span class="swatch-line" style="background:#d946ef"></span>重连新边</span>`,
+          `<span class="legend-item"><span class="swatch-line" style="background:#f97316"></span>当前最优路径</span>`
+        );
+      } else {
+        legendItems.push(
+          `<span class="legend-item"><span class="swatch-box" style="background:rgba(14,165,233,0.45)"></span>已展开格（按代价渐变）</span>`,
+          `<span class="legend-item"><span class="swatch-line" style="background:#f97316"></span>最终路径</span>`
+        );
+        if (currentAlgo === "theta") {
+          legendItems.push(`<span class="legend-item"><span class="swatch-line" style="background:#10b981"></span>视线通视 / 遮挡检测</span>`);
+        }
+      }
+      if (!isCompare && splineMode !== "none") {
+        legendItems.push(`<span class="legend-item"><span class="swatch-line" style="background:#10b981"></span>样条平滑曲线</span>`);
+      }
+      legendItems.push(
+        `<span class="legend-item"><span class="swatch-box" style="background:#16a34a;border-radius:50%"></span>起点</span>`,
+        `<span class="legend-item"><span class="swatch-box" style="background:#7e22ce;transform:rotate(45deg)"></span>终点</span>`
+      );
+      document.getElementById("legendBox").innerHTML = legendItems.join("");
+    }
+
+    // =========================================================================
+    // 6. Canvas Renderers (HiDPI crisp)
+    // =========================================================================
+    function palette() {
+      const dark = isCurrentlyDark();
+      return {
+        bg: dark ? "#0f172a" : "#f8fafc",
+        grid: dark ? "#1e293b" : "#e2e8f0",
+        obs: dark ? "#475569" : "#1e293b",
+        text: dark ? "#f1f5f9" : "#0f172a",
+        muted: dark ? "#94a3b8" : "#64748b",
+      };
+    }
+
+    function prepCanvas(canvas, cssW, cssH) {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = Math.round(cssW * dpr);
+      canvas.height = Math.round(cssH * dpr);
+      const ctx = canvas.getContext("2d");
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      return ctx;
+    }
+
+    function drawPolyline(ctx, pts, toX, toY, color, width, dash = []) {
+      if (!pts || pts.length < 2) return;
+      ctx.save();
+      if (dash.length) ctx.setLineDash(dash);
+      ctx.strokeStyle = color;
+      ctx.lineWidth = width;
+      ctx.lineCap = "round";
+      ctx.lineJoin = "round";
+      ctx.beginPath();
+      pts.forEach((p, i) => {
+        const x = toX(p[1]), y = toY(p[0]);
+        if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+      });
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    function renderAll() {
+      const pal = palette();
+      const canvas = document.getElementById("mainCanvas");
+      canvas.style.aspectRatio = `${mapState.cols} / ${mapState.rows}`;
+      const rect = canvas.getBoundingClientRect();
+      const width = Math.max(260, Math.round(rect.width || 480));
+      const cellSize = width / mapState.cols;
+      const height = Math.round(cellSize * mapState.rows);
+      const ctx = prepCanvas(canvas, width, height);
+
+      const cellW = cellSize;
+      const cellH = cellSize;
+      const toX = col => (col + 0.5) * cellW;
+      const toY = row => (row + 0.5) * cellH;
+
+      // Background
+      ctx.fillStyle = pal.bg;
+      ctx.fillRect(0, 0, width, height);
+
+      // Obstacles
+      ctx.fillStyle = pal.obs;
+      for (const [r, c] of obstaclesCache) {
+        ctx.fillRect(c * cellW, r * cellH, cellW, cellH);
+      }
+
+      // Grid lines
+      ctx.strokeStyle = pal.grid;
+      ctx.lineWidth = 0.8;
+      for (let c = 0; c <= mapState.cols; c++) {
+        ctx.beginPath(); ctx.moveTo(c * cellW, 0); ctx.lineTo(c * cellW, height); ctx.stroke();
+      }
+      for (let r = 0; r <= mapState.rows; r++) {
+        ctx.beginPath(); ctx.moveTo(0, r * cellH); ctx.lineTo(width, r * cellH); ctx.stroke();
+      }
+
+      let activePath = null;
+      let splineData = null;
+
+      if (currentAlgo === "compare") {
+        // Draw all 4 paths with slight visual clarity
+        const specs = [
+          ["dijkstra", "#0891b2", 4.5, [6, 4]],
+          ["astar", "#2563eb", 2.8, []],
+          ["theta", "#059669", 3.0, []],
+          ["rrt", "#ea580c", 2.6, []],
+        ];
+        for (const [key, col, w, dash] of specs) {
+          if (results[key]?.path) drawPolyline(ctx, results[key].path, toX, toY, col, w, dash);
+        }
+        updateComparePanel(pal);
+      } else if (currentAlgo === "rrt") {
+        const res = results.rrt;
+        const idx = Math.min(frameIdx, res.steps.length);
+        // Replay live tree edges up to idx
+        const liveParents = [-1];
+        for (let i = 0; i < idx; i++) {
+          const ev = res.steps[i];
+          if (ev.added) {
+            liveParents.push(ev.bestParent);
+            for (const [ch, , newP] of ev.rewired) liveParents[ch] = newP;
+          }
+        }
+        ctx.strokeStyle = "#38bdf8";
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        for (let n = 1; n < liveParents.length; n++) {
+          const p = liveParents[n];
+          ctx.moveTo(toX(res.nodes[p][1]), toY(res.nodes[p][0]));
+          ctx.lineTo(toX(res.nodes[n][1]), toY(res.nodes[n][0]));
+        }
+        ctx.stroke();
+
+        const lastEv = idx > 0 ? res.steps[idx - 1] : null;
+        if (lastEv && idx < res.steps.length) {
+          if (lastEv.added) {
+            ctx.save();
+            ctx.setLineDash([5, 4]);
+            ctx.strokeStyle = "#6366f1";
+            ctx.lineWidth = 1.3;
+            ctx.beginPath();
+            ctx.arc(toX(lastEv.newPt[1]), toY(lastEv.newPt[0]), rrtRadius * cellW, 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.restore();
+
+            ctx.strokeStyle = lastEv.parentChanged ? "#10b981" : "#0ea5e9";
+            ctx.lineWidth = 2.4;
+            ctx.beginPath();
+            ctx.moveTo(toX(res.nodes[lastEv.bestParent][1]), toY(res.nodes[lastEv.bestParent][0]));
+            ctx.lineTo(toX(lastEv.newPt[1]), toY(lastEv.newPt[0]));
+            ctx.stroke();
+
+            for (const [ch, oldP, newP] of lastEv.rewired) {
+              ctx.save();
+              ctx.setLineDash([3, 3]);
+              ctx.strokeStyle = "#94a3b8";
+              ctx.lineWidth = 1.4;
+              ctx.beginPath();
+              ctx.moveTo(toX(res.nodes[oldP][1]), toY(res.nodes[oldP][0]));
+              ctx.lineTo(toX(res.nodes[ch][1]), toY(res.nodes[ch][0]));
+              ctx.stroke();
+              ctx.restore();
+
+              ctx.strokeStyle = "#d946ef";
+              ctx.lineWidth = 3.0;
+              ctx.beginPath();
+              ctx.moveTo(toX(res.nodes[newP][1]), toY(res.nodes[newP][0]));
+              ctx.lineTo(toX(res.nodes[ch][1]), toY(res.nodes[ch][0]));
+              ctx.stroke();
+            }
+          }
+          const sx = toX(lastEv.sample[1]), sy = toY(lastEv.sample[0]);
+          ctx.strokeStyle = "#ef4444";
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.moveTo(sx - 5, sy - 5); ctx.lineTo(sx + 5, sy + 5);
+          ctx.moveTo(sx + 5, sy - 5); ctx.lineTo(sx - 5, sy + 5);
+          ctx.stroke();
+        }
+
+        activePath = lastEv ? lastEv.bestPath : null;
+        if (idx === res.steps.length) activePath = res.path;
+        if (activePath) {
+          drawPolyline(ctx, activePath, toX, toY, "#f97316", splineMode === "none" ? 3.2 : 1.8, splineMode === "none" ? [] : [5, 4]);
+        }
+        splineData = idx === res.steps.length ? computeSplineOverlay(activePath, splineMode) : null;
+        updateSingleMetrics(res, idx, activePath, splineData, lastEv);
+        drawSubChart(pal, splineData, res, idx);
+      } else {
+        // Dijkstra, A*, Theta*
+        const res = results[currentAlgo];
+        const idx = Math.min(frameIdx, res.steps.length);
+        const maxG = Math.max(1, ...res.steps.map(s => s.g));
+
+        // Expanded cells heatmap + faint parent tree edges
+        for (let i = 0; i < idx; i++) {
+          const s = res.steps[i];
+          const ratio = Math.min(1, s.g / maxG);
+          const hue = currentAlgo === "theta" ? 160 : (currentAlgo === "astar" ? 215 : 192);
+          const alpha = 0.16 + 0.34 * (1 - ratio * 0.5);
+          ctx.fillStyle = `hsla(${hue}, 82%, 52%, ${alpha})`;
+          ctx.fillRect(s.c * cellW + 1, s.r * cellH + 1, cellW - 2, cellH - 2);
+
+          if (s.parent && (s.parent[0] !== s.r || s.parent[1] !== s.c)) {
+            ctx.strokeStyle = `hsla(${hue}, 70%, 45%, 0.25)`;
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            ctx.moveTo(toX(s.parent[1]), toY(s.parent[0]));
+            ctx.lineTo(toX(s.c), toY(s.r));
+            ctx.stroke();
+          }
+        }
+
+        const lastStep = idx > 0 ? res.steps[idx - 1] : null;
+        if (lastStep && idx < res.steps.length) {
+          // Highlight active popped cell
+          ctx.strokeStyle = "#f59e0b";
+          ctx.lineWidth = 2.4;
+          ctx.strokeRect(lastStep.c * cellW + 1.5, lastStep.r * cellH + 1.5, cellW - 3, cellH - 3);
+
+          // Theta* LoS ray visualization
+          if (currentAlgo === "theta" && lastStep.losChecks) {
+            for (const chk of lastStep.losChecks) {
+              drawPolyline(ctx, [chk.from, chk.to], toX, toY, chk.ok ? "#10b981" : "#ef4444", 1.8, [4, 3]);
+            }
+          }
+        }
+
+        if (idx === res.steps.length && res.path) {
+          activePath = res.path;
+          const pColor = currentAlgo === "theta" ? "#059669" : (currentAlgo === "astar" ? "#2563eb" : "#f97316");
+          drawPolyline(ctx, activePath, toX, toY, pColor, splineMode === "none" ? 3.4 : 1.8, splineMode === "none" ? [] : [5, 4]);
+          splineData = computeSplineOverlay(activePath, splineMode);
+        }
+
+        updateSingleMetrics(res, idx, activePath, splineData, lastStep);
+        drawSubChart(pal, splineData, res, idx);
+      }
+
+      // Draw spline overlay + collision markers + min-clearance circle if active
+      if (splineData) {
+        drawPolyline(ctx, splineData.curve, toX, toY, splineData.color, 3.0);
+        for (let i = 0; i < splineData.curve.length; i += 2) {
+          const clr = splineData.clearances[i];
+          const x = toX(splineData.curve[i][1]), y = toY(splineData.curve[i][0]);
+          if (clr <= 0) {
+            ctx.strokeStyle = "#dc2626";
+            ctx.lineWidth = 1.8;
+            ctx.beginPath();
+            ctx.moveTo(x - 3.5, y - 3.5); ctx.lineTo(x + 3.5, y + 3.5);
+            ctx.moveTo(x + 3.5, y - 3.5); ctx.lineTo(x - 3.5, y + 3.5);
+            ctx.stroke();
+          } else if (clr < 0.25) {
+            ctx.fillStyle = "#f59e0b";
+            ctx.beginPath(); ctx.arc(x, y, 2.5, 0, Math.PI * 2); ctx.fill();
+          }
+        }
+        if (splineData.minClr > 0 && Number.isFinite(splineData.minClr)) {
+          const wp = splineData.curve[splineData.worstIdx];
+          ctx.save();
+          ctx.setLineDash([3, 3]);
+          ctx.strokeStyle = "#059669";
+          ctx.lineWidth = 1.6;
+          ctx.beginPath();
+          ctx.arc(toX(wp[1]), toY(wp[0]), splineData.minClr * cellW, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.restore();
+        }
+      }
+
+      // Draw Start & Goal markers on top
+      const [sr, sc] = mapState.start, [gr, gc] = mapState.goal;
+      ctx.fillStyle = "#16a34a";
+      ctx.beginPath();
+      ctx.arc(toX(sc), toY(sr), Math.max(5.5, cellW * 0.28), 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = "#ffffff";
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+
+      ctx.fillStyle = "#7e22ce";
+      ctx.save();
+      ctx.translate(toX(gc), toY(gr));
+      ctx.rotate(Math.PI / 4);
+      const dsz = Math.max(9, cellW * 0.42);
+      ctx.fillRect(-dsz / 2, -dsz / 2, dsz, dsz);
+      ctx.strokeStyle = "#ffffff";
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(-dsz / 2, -dsz / 2, dsz, dsz);
+      ctx.restore();
+    }
+
+    function updateSingleMetrics(res, idx, activePath, splineData, lastEv) {
+      const done = idx >= res.steps.length;
+      const badge = document.getElementById("statusBadge");
+      const mLen = document.getElementById("mLen");
+      const mExp = document.getElementById("mExp");
+      const mExpLabel = document.getElementById("mExpLabel");
+      const mTime = document.getElementById("mTime");
+      const mClr = document.getElementById("mClr");
+      const banner = document.getElementById("stepBanner");
+
+      mExpLabel.textContent = currentAlgo === "rrt" ? "迭代 / 重连数" : "已展开节点";
+      mTime.textContent = `${res.timeMs.toFixed(2)} ms`;
+
+      if (currentAlgo === "rrt") {
+        const rw = lastEv ? lastEv.rewireTotal : 0;
+        mExp.textContent = `${idx}/${res.steps.length} · R=${rw}`;
+      } else {
+        mExp.textContent = `${idx} / ${res.steps.length}`;
+      }
+
+      const displayCurve = splineData ? splineData.curve : activePath;
+      const clrReport = displayCurve ? checkCurveClearance(displayCurve, 0.25) : null;
+
+      if (displayCurve) {
+        mLen.textContent = `${pathLength(displayCurve).toFixed(2)} m`;
+        if (clrReport) {
+          const minC = Number.isFinite(clrReport.minClr) ? `${clrReport.minClr.toFixed(3)} m` : "∞";
+          mClr.textContent = minC;
+          if (!clrReport.collisionFree) {
+            badge.className = "badge badge-err";
+            badge.textContent = "曲线碰撞";
+          } else if (!clrReport.safe && splineData) {
+            badge.className = "badge badge-warn";
+            badge.textContent = "净空 < 0.25m";
+          } else {
+            badge.className = "badge badge-ok";
+            badge.textContent = done ? "搜索完成" : "已找到可行解";
+          }
+        }
+      } else {
+        mLen.textContent = done ? "无可行路" : "搜索中...";
+        mClr.textContent = "—";
+        badge.className = done ? "badge badge-err" : "badge badge-warn";
+        badge.textContent = done ? "不可达" : "搜索中";
+      }
+
+      if (currentAlgo === "rrt") {
+        if (!lastEv) {
+          banner.textContent = "等待采样：点击「播放」「单步」或「跳至下次重连」观察树生长。";
+        } else if (!lastEv.added) {
+          banner.textContent = `第 ${lastEv.iter} 次采样 (${lastEv.sample[0].toFixed(1)}, ${lastEv.sample[1].toFixed(1)})：扩展线段撞障，跳过。`;
+        } else if (lastEv.rewired.length > 0) {
+          banner.textContent = `第 ${lastEv.iter} 次采样：新节点触发 ${lastEv.rewired.length} 条洋红边重连（累计 ${lastEv.rewireTotal} 次）${lastEv.bestCost ? `，当前最优 ${lastEv.bestCost.toFixed(2)} m` : ""}。`;
+        } else if (lastEv.parentChanged) {
+          banner.textContent = `第 ${lastEv.iter} 次采样：邻域选父找到更优父节点（绿色高亮边），缩短了新节点代价。`;
+        } else {
+          banner.textContent = `第 ${lastEv.iter} 次采样：沿最近邻扩展新节点 (${lastEv.newPt[0].toFixed(1)}, ${lastEv.newPt[1].toFixed(1)})。`;
+        }
+      } else if (lastEv) {
+        if (done && res.path) {
+          const extra = splineData ? ` | ${splineData.label}: 长 ${splineData.length.toFixed(2)} m，最小净空 ${splineData.minClr.toFixed(3)} m` : "";
+          banner.textContent = `终点出堆！共展开 ${res.steps.length} 格，原路径长 ${res.length.toFixed(2)} m${extra}。`;
+        } else if (currentAlgo === "theta") {
+          const passCnt = (lastEv.losChecks || []).filter(c => c.ok).length;
+          banner.textContent = `展开 (${lastEv.r}, ${lastEv.c})：g=${lastEv.g.toFixed(2)}, h=${lastEv.h.toFixed(2)}，向父节点视线检测通过 ${passCnt}/${(lastEv.losChecks || []).length} 个邻居。`;
+        } else {
+          banner.textContent = `展开 (${lastEv.r}, ${lastEv.c})：g=${lastEv.g}，h=${lastEv.h}，优先级 f=${lastEv.f}。`;
+        }
+      } else {
+        banner.textContent = "点击「播放」或「单步」查看搜索展开过程。";
+      }
+    }
+
+    function updateComparePanel(pal) {
+      document.getElementById("compareTableWrap").classList.remove("hidden");
+      document.getElementById("statusBadge").className = "badge badge-ok";
+      document.getElementById("statusBadge").textContent = "4 算法已同步";
+      document.getElementById("mExpLabel").textContent = "地图尺寸";
+      document.getElementById("mExp").textContent = `${mapState.rows}×${mapState.cols}`;
+
+      const list = [
+        ["Dijkstra", "#0891b2", results.dijkstra, results.dijkstra.steps.length + " 格"],
+        ["A*", "#2563eb", results.astar, results.astar.steps.length + " 格"],
+        ["Theta*", "#059669", results.theta, results.theta.steps.length + " 格"],
+        ["RRT*", "#ea580c", results.rrt, `${results.rrt.maxIter} iter`],
+      ];
+
+      const validLens = list.map(x => x[2].length).filter(v => v !== null);
+      document.getElementById("mLen").textContent = validLens.length ? `最短 ${Math.min(...validLens).toFixed(2)} m` : "不可达";
+      document.getElementById("mTime").textContent = `${list.reduce((a, x) => a + x[2].timeMs, 0).toFixed(1)} ms`;
+      document.getElementById("mClr").textContent = "精确 AABB";
+      document.getElementById("stepBanner").textContent =
+        "同一地图四算法实时同步：蓝色 A* 与青色 Dijkstra 长度相同但展开更少；绿色 Theta* 视线拉直；橙色 RRT* 连续空间绕角更短。";
+
+      document.getElementById("compareTbody").innerHTML = list.map(([name, col, r, cnt]) => `
+        <tr>
+          <td><span class="dot" style="background:${col};margin-right:5px"></span><strong>${name}</strong></td>
+          <td class="mono">${r.length !== null ? r.length.toFixed(2) : "无路"}</td>
+          <td class="mono">${cnt}</td>
+          <td class="mono">${r.timeMs.toFixed(2)}</td>
+        </tr>
+      `).join("");
+
+      document.getElementById("subChartTitle").textContent = "四算法路径长度柱状对比";
+      document.getElementById("subChartTag").textContent = `${mapState.rows}×${mapState.cols} · seed=${rrtSeed}`;
+
+      const cv = document.getElementById("subCanvas");
+      const w = cv.getBoundingClientRect().width || 380;
+      const ctx = prepCanvas(cv, w, 150);
+      cv.style.height = "150px";
+      ctx.fillStyle = pal.bg;
+      ctx.fillRect(0, 0, w, 150);
+
+      const maxL = Math.max(10, ...validLens) * 1.15;
+      const barH = 22, gap = 11, left = 64, right = 54, top = 14;
+      list.forEach(([name, col, r], i) => {
+        const y = top + i * (barH + gap);
+        ctx.fillStyle = pal.text;
+        ctx.font = "12px sans-serif";
+        ctx.fillText(name, 8, y + 15);
+        const bw = r.length !== null ? ((r.length / maxL) * (w - left - right)) : 0;
+        ctx.fillStyle = col;
+        ctx.fillRect(left, y, bw, barH);
+        ctx.fillStyle = pal.muted;
+        ctx.font = "12px monospace";
+        ctx.fillText(r.length !== null ? `${r.length.toFixed(2)}m` : "N/A", left + bw + 6, y + 15);
+      });
+    }
+
+    function drawSubChart(pal, splineData, res, idx) {
+      document.getElementById("compareTableWrap").classList.add("hidden");
+      const cv = document.getElementById("subCanvas");
+      cv.style.height = "190px";
+      const w = cv.getBoundingClientRect().width || 380;
+      const h = 190;
+      const ctx = prepCanvas(cv, w, h);
+      ctx.fillStyle = pal.bg;
+      ctx.fillRect(0, 0, w, h);
+
+      const pad = { l: 40, r: 14, t: 20, b: 26 };
+      const pw = w - pad.l - pad.r, ph = h - pad.t - pad.b;
+
+      if (splineData) {
+        // Draw continuous clearance profile
+        document.getElementById("subChartTitle").textContent = "连续曲线净空剖面（沿弧长）";
+        document.getElementById("subChartTag").textContent = splineData.label;
+
+        const xMax = Math.max(1, splineData.length);
+        const finite = splineData.clearances.filter(Number.isFinite);
+        const yMin = Math.min(-0.6, ...(finite.length ? finite : [0])) - 0.1;
+        const yMax = Math.max(1.8, ...(finite.length ? finite : [2])) + 0.25;
+        const xOf = s => pad.l + (s / xMax) * pw;
+        const yOf = v => pad.t + (1 - (v - yMin) / (yMax - yMin)) * ph;
+
+        ctx.fillStyle = "rgba(239, 68, 68, 0.14)";
+        ctx.fillRect(pad.l, yOf(0), pw, yOf(yMin) - yOf(0));
+
+        ctx.strokeStyle = "#dc2626"; ctx.lineWidth = 1.1;
+        ctx.beginPath(); ctx.moveTo(pad.l, yOf(0)); ctx.lineTo(w - pad.r, yOf(0)); ctx.stroke();
+
+        ctx.save(); ctx.setLineDash([4, 3]); ctx.strokeStyle = "#f59e0b"; ctx.lineWidth = 1.4;
+        ctx.beginPath(); ctx.moveTo(pad.l, yOf(0.25)); ctx.lineTo(w - pad.r, yOf(0.25)); ctx.stroke();
+        ctx.restore();
+
+        ctx.strokeStyle = splineData.color; ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        splineData.arcs.forEach((s, i) => {
+          const val = Number.isFinite(splineData.clearances[i]) ? splineData.clearances[i] : yMax;
+          const x = xOf(s), y = yOf(Math.max(yMin, Math.min(yMax, val)));
+          if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+        });
+        ctx.stroke();
+
+        ctx.strokeStyle = pal.grid; ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.moveTo(pad.l, pad.t); ctx.lineTo(pad.l, h - pad.b); ctx.lineTo(w - pad.r, h - pad.b); ctx.stroke();
+        ctx.fillStyle = pal.muted; ctx.font = "11px sans-serif";
+        ctx.fillText("0m 撞障线 / 虚线 0.25m 安全裕度", pad.l + 4, 13);
+        ctx.fillText("0", 18, yOf(0) + 4);
+        ctx.fillText("1m", 14, yOf(1) + 4);
+        ctx.fillText(`${xMax.toFixed(0)}m`, w - pad.r - 26, h - 7);
+        return;
+      }
+
+      if (currentAlgo === "rrt") {
+        document.getElementById("subChartTitle").textContent = "RRT* 路径长度收敛曲线";
+        document.getElementById("subChartTag").textContent = `R=${rrtRadius.toFixed(1)}m · seed=${rrtSeed}`;
+        const curve = res.costCurve.filter(([it]) => it <= idx);
+        const aLen = results.astar?.length;
+        const tLen = results.theta?.length;
+        const allY = [...curve.map(p => p[1]), ...(aLen ? [aLen] : []), ...(tLen ? [tLen] : [])];
+        const yMin = allY.length ? Math.max(0, Math.min(...allY) - 4) : 0;
+        const yMax = allY.length ? Math.max(...allY) + 4 : 60;
+        const xOf = it => pad.l + (it / res.maxIter) * pw;
+        const yOf = v => pad.t + (1 - (v - yMin) / Math.max(1, yMax - yMin)) * ph;
+
+        for (const [val, col, lbl] of [[aLen, "#2563eb", "A*"], [tLen, "#059669", "Theta*"]]) {
+          if (!val) continue;
+          const y = yOf(val);
+          ctx.save(); ctx.setLineDash([4, 3]); ctx.strokeStyle = col; ctx.lineWidth = 1.1;
+          ctx.beginPath(); ctx.moveTo(pad.l, y); ctx.lineTo(w - pad.r, y); ctx.stroke();
+          ctx.restore();
+          ctx.fillStyle = col; ctx.font = "11px sans-serif";
+          ctx.fillText(`${lbl} ${val.toFixed(1)}m`, w - pad.r - 78, y - 3);
+        }
+
+        if (curve.length > 0) {
+          ctx.strokeStyle = "#f97316"; ctx.lineWidth = 2.2;
+          ctx.beginPath();
+          curve.forEach(([it, val], i) => {
+            const x = xOf(it), y = yOf(val);
+            if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+          });
+          ctx.stroke();
+        } else {
+          ctx.fillStyle = pal.muted; ctx.font = "12px sans-serif";
+          ctx.fillText("尚未连接终点，继续迭代后显示收敛曲线...", pad.l + 16, h / 2);
+        }
+
+        ctx.strokeStyle = pal.grid; ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.moveTo(pad.l, pad.t); ctx.lineTo(pad.l, h - pad.b); ctx.lineTo(w - pad.r, h - pad.b); ctx.stroke();
+        ctx.fillStyle = pal.muted; ctx.font = "11px sans-serif";
+        ctx.fillText("路径长度 (m) vs 迭代次数", pad.l + 4, 13);
+        ctx.fillText("0", pad.l - 3, h - 7);
+        ctx.fillText(String(res.maxIter), w - pad.r - 24, h - 7);
+        return;
+      }
+
+      // For Dijkstra / A* / Theta*: show expanded node comparison bar chart across the 3 grid algorithms
+      document.getElementById("subChartTitle").textContent = "图搜索展开节点数对比";
+      document.getElementById("subChartTag").textContent = `${mapState.rows}×${mapState.cols} 栅格`;
+      const bars = [
+        ["Dijkstra", "#0891b2", results.dijkstra.steps.length],
+        ["A*", "#2563eb", results.astar.steps.length],
+        ["Theta*", "#059669", results.theta.steps.length],
+      ];
+      const maxN = Math.max(1, ...bars.map(b => b[2])) * 1.15;
+      const barH = 28, gap = 16, left = 64, right = 54, top = 28;
+      bars.forEach(([name, col, val], i) => {
+        const y = top + i * (barH + gap);
+        ctx.fillStyle = pal.text; ctx.font = "12px sans-serif";
+        ctx.fillText(name, 10, y + 18);
+        const bw = (val / maxN) * (w - left - right);
+        ctx.fillStyle = col;
+        ctx.globalAlpha = (name.toLowerCase().startsWith(currentAlgo.slice(0, 3))) ? 1 : 0.45;
+        ctx.fillRect(left, y, bw, barH);
+        ctx.globalAlpha = 1;
+        ctx.fillStyle = pal.muted; ctx.font = "12px monospace";
+        ctx.fillText(`${val} 格`, left + bw + 6, y + 18);
+      });
+    }
+
+    // =========================================================================
+    // 7. Interactive Editing (Mouse & Touch) + Control Event Bindings
+    // =========================================================================
+    function canvasCellFromEvent(ev) {
+      const canvas = document.getElementById("mainCanvas");
+      const rect = canvas.getBoundingClientRect();
+      const x = ev.clientX - rect.left;
+      const y = ev.clientY - rect.top;
+      const c = Math.floor((x / rect.width) * mapState.cols);
+      const r = Math.floor((y / rect.height) * mapState.rows);
+      if (r < 0 || r >= mapState.rows || c < 0 || c >= mapState.cols) return null;
+      return [r, c];
+    }
+
+    function applyCellEdit(r, c, isInitialDown) {
+      const isStart = r === mapState.start[0] && c === mapState.start[1];
+      const isGoal = r === mapState.goal[0] && c === mapState.goal[1];
+      if (currentTool === "wall") {
+        if (isStart || isGoal) return;
+        if (isInitialDown) dragWallValue = mapState.grid[r][c] === 1 ? 0 : 1;
+        if (mapState.grid[r][c] === dragWallValue) return;
+        mapState.grid[r][c] = dragWallValue;
+      } else if (currentTool === "start") {
+        if (isGoal || mapState.grid[r][c] === 1) return;
+        if (isStart) return;
+        mapState.start = [r, c];
+      } else if (currentTool === "goal") {
+        if (isStart || mapState.grid[r][c] === 1) return;
+        if (isGoal) return;
+        mapState.goal = [r, c];
+      }
+      stopPlay();
+      recomputeAll(true);
+    }
+
+    const mainCanvas = document.getElementById("mainCanvas");
+    mainCanvas.addEventListener("pointerdown", (ev) => {
+      mainCanvas.setPointerCapture(ev.pointerId);
+      pointerDown = true;
+      const cell = canvasCellFromEvent(ev);
+      if (cell) applyCellEdit(cell[0], cell[1], true);
+    });
+    mainCanvas.addEventListener("pointermove", (ev) => {
+      const cell = canvasCellFromEvent(ev);
+      if (!cell) return;
+      const [r, c] = cell;
+      if (pointerDown) {
+        applyCellEdit(r, c, false);
+      } else {
+        const stateTxt = mapState.grid[r][c] === 1 ? "障碍格" : "可通行";
+        document.getElementById("hoverInfo").textContent =
+          `当前格子 (row=${r}, col=${c}) · ${stateTxt} · 距最近障碍净空 ${pointClearance([r, c]).toFixed(2)} m`;
+      }
+    });
+    mainCanvas.addEventListener("pointerup", () => { pointerDown = false; dragWallValue = null; });
+    mainCanvas.addEventListener("pointercancel", () => { pointerDown = false; dragWallValue = null; });
+
+    document.querySelectorAll(".tab-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        stopPlay();
+        currentAlgo = btn.dataset.algo;
+        document.querySelectorAll(".tab-btn").forEach(b => {
+          const on = b === btn;
+          b.classList.toggle("active-pill", on);
+          b.setAttribute("aria-selected", String(on));
+        });
+        frameIdx = currentAlgo === "rrt" ? Math.min(260, maxFrameForCurrent()) : maxFrameForCurrent();
+        updateUIChrome();
+        renderAll();
+      });
+    });
+
+    document.querySelectorAll(".tool-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        currentTool = btn.dataset.tool;
+        document.querySelectorAll(".tool-btn").forEach(b => b.classList.toggle("active-pill", b === btn));
+      });
+    });
+
+    document.getElementById("mapPreset").addEventListener("change", (e) => {
+      stopPlay();
+      mapState = PRESETS[e.target.value]();
+      recomputeAll(true);
+    });
+
+    document.getElementById("btnPlay").addEventListener("click", () => {
+      if (playing) stopPlay(); else startPlay();
+    });
+
+    document.getElementById("btnStep").addEventListener("click", () => {
+      stopPlay();
+      if (frameIdx >= maxFrameForCurrent()) frameIdx = 0;
+      else frameIdx++;
+      renderAll();
+    });
+
+    document.getElementById("btnSkip").addEventListener("click", () => {
+      stopPlay();
+      frameIdx = maxFrameForCurrent();
+      renderAll();
+    });
+
+    document.getElementById("btnReset").addEventListener("click", () => {
+      stopPlay();
+      frameIdx = 0;
+      renderAll();
+    });
+
+    document.getElementById("btnRewireJump").addEventListener("click", () => {
+      if (currentAlgo !== "rrt") return;
+      stopPlay();
+      const steps = results.rrt.steps;
+      for (let i = frameIdx; i < steps.length; i++) {
+        if (steps[i].rewired && steps[i].rewired.length > 0) {
+          frameIdx = i + 1;
+          renderAll();
+          return;
+        }
+      }
+      frameIdx = steps.length;
+      renderAll();
+    });
+
+    document.getElementById("radSlider").addEventListener("input", (e) => {
+      rrtRadius = parseFloat(e.target.value);
+      document.getElementById("radVal").textContent = `${rrtRadius.toFixed(1)}m`;
+      stopPlay();
+      results.rrt = runRRTStar(rrtSeed, rrtRadius);
+      frameIdx = currentAlgo === "rrt" ? Math.min(320, results.rrt.steps.length) : 1;
+      renderAll();
+    });
+
+    document.getElementById("seedInput").addEventListener("change", (e) => {
+      rrtSeed = Math.max(0, parseInt(e.target.value, 10) || 0);
+      stopPlay();
+      results.rrt = runRRTStar(rrtSeed, rrtRadius);
+      frameIdx = currentAlgo === "rrt" ? results.rrt.steps.length : 1;
+      renderAll();
+    });
+
+    document.getElementById("btnRandSeed").addEventListener("click", () => {
+      rrtSeed = Math.floor(Math.random() * 1000);
+      document.getElementById("seedInput").value = String(rrtSeed);
+      stopPlay();
+      results.rrt = runRRTStar(rrtSeed, rrtRadius);
+      frameIdx = currentAlgo === "rrt" ? results.rrt.steps.length : 1;
+      renderAll();
+    });
+
+    document.getElementById("splineMode").addEventListener("change", (e) => {
+      splineMode = e.target.value;
+      if (currentAlgo !== "compare") frameIdx = maxFrameForCurrent();
+      updateUIChrome();
+      renderAll();
+    });
+
+    window.addEventListener("resize", () => renderAll());
+
+    // Boot
+    updateThemeButton();
+    recomputeAll(true);
+  </script>
+</body>
+</html>

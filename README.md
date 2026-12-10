@@ -17,6 +17,13 @@
   - 纯标准库自然三次样条 / 三次 B 样条平滑与连续净空检查：[week02/smoothing/smooth_path.py](week02/smoothing/smooth_path.py)
   - A\* / Theta\* / RRT\* 固定种子基准对照：[week02/benchmark/compare_planners.py](week02/benchmark/compare_planners.py)
 
+## 交互式四算法演示页面（离线 / 手机 / GitHub Pages）
+
+仓库根目录的 [index.html](index.html) 是零外部依赖的单文件交互实验室，电脑双击或手机浏览器打开即可实时演示并交互编辑地图：
+- **四算法切换与同场对比**：Dijkstra、A\*、Theta\*、RRT\*（含单步、播放调速、RRT\* 跳至下次重连、自由绘制障碍与移动起终点）；
+- **叠加样条平滑与连续净空剖面**：可实时叠加自然三次样条、未加密 B 样条和安全加密 B 样条，查看精确 AABB 碰撞点与净空变化。
+- 推送到 GitHub 公共仓库后，可在仓库 **Settings → Pages → Branch: `main` / `/ (root)`** 一键开启 GitHub Pages，手机浏览器直接访问网页学习。
+
 ## 第 2 周可视化结果预览
 
 ### A\* / Theta\* / RRT\* 固定地图同场对比（20×20，1.0 m/格，10 组随机种子）
