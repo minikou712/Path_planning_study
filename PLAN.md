@@ -24,12 +24,13 @@
 
 **验收** 提供原路径和平滑曲线图以及碰撞检查结果。记录地图维度、分辨率、随机种子和求解时间口径。
 
-### 第 3 周 · TSP 与多架次规划
+### 第 3 周 · 覆盖路径（CPP）、TSP 与多架次规划
 
-- [ ] 手写遗传算法，求解固定种子的 30 点 TSP，绘制收敛曲线。
-- [ ] 用 OR-Tools 求解带单架次最大航程约束的 100 点多架次任务，绘制各架次的巡检顺序。
+- [x] 实现光伏方阵二维覆盖路径规划（CPP）：根据航高/视场角/旁向重叠率计算航带间距，在含禁飞障碍区的不规则光伏多边形上生成牛耕法（弓字形）扫描航线，遍历主航向角（0°～180°）对比总航程、转弯次数与空飞占比，并按单架次最大航程切分闭合架次。
+- [x] 手写遗传算法（顺序交叉 OX + 变异），求解固定种子的 30 点 TSP，绘制收敛曲线，并与 2-opt 局部搜索（或参考最优解）对比解质量差距（Gap%）。
+- [x] 用 OR-Tools 求解带单架次最大航程约束的 100 点多架次任务，绘制各架次的巡检顺序；代价矩阵接口支持不对称代价（`cost[i][j] != cost[j][i]`），用小算例验证顺坡/逆坡方向差异以便第 5 周复用。
 
-**验收** 每个巡检点恰好访问一次，各架次从指定起降点出发并闭合，且满足航程上限。架次数由实例和约束决定。对不可行实例报告结果。
+**验收** CPP 全区域覆盖率满足航带间距约束且避开禁飞区，给出主航向角对比表与多架次切分图；TSP/VRP 每个巡检点恰好访问一次，各架次从指定起降点出发并闭合，满足航程上限，并对不可行实例报告结果。
 
 ## 第二阶段 · 山地光伏场与论文复现
 
@@ -43,7 +44,7 @@
 ### 第 5 周 · 复现能耗和地形约束
 
 - [ ] 将三维规划与 GA 串联，按论文实现地形净空约束和能耗模型，记录单位与参数来源。若模型区分爬升与下降，按方向分别计算两点间的通行代价。
-- [ ] 保留距离最优基线。若主论文或任务涉及整片扫描，再实现覆盖路径及主航向角比较。
+- [ ] 保留距离最优基线；将第 3 周的二维 CPP 升级至山地高程面，对比沿等高线与跨坡向覆盖飞行的总爬升和能耗差异。
 
 **验收** 生成覆盖 60 个模拟故障点的安全可行路线，记录各段的距离、爬升与能耗估算，并能报告无法连通的点对。
 
@@ -153,6 +154,7 @@ python -B -m week01.theta_star3d.animate_theta_star3d --save theta_star3d.gif
 | 二维 RRT* 与树生长动画 | [rrt_star/animate_rrt_star.py](week02/rrt_star/animate_rrt_star.py) | [rrt_star.gif](week02/outputs/rrt_star.gif) |
 | 三次样条 / B 样条平滑与净空检测 | [smoothing/smooth_path.py](week02/smoothing/smooth_path.py) | [smoothing_clearance.png](week02/outputs/smoothing_clearance.png) |
 | A* / Theta* / RRT* 固定种子对照 | [benchmark/compare_planners.py](week02/benchmark/compare_planners.py) | [benchmark_comparison.png](week02/outputs/benchmark_comparison.png) |
+| 3D 基准场景、3D RRT* 与三算法 3D 对照 | [benchmark3d/compare_3d.py](week02/benchmark3d/compare_3d.py)、[benchmark3d/rrt_star3d.py](week02/benchmark3d/rrt_star3d.py) | [benchmark_3d_comparison.png](week02/outputs/benchmark_3d_comparison.png)、[rrt_star3d.gif](week02/outputs/rrt_star3d.gif)、[benchmark_3d_interactive.html](week02/outputs/benchmark_3d_interactive.html) |
 
 **基准实验口径**
 - 地图维度：`20 × 20` 栅格，物理尺寸 `20.0 m × 20.0 m`，分辨率 `1.0 m/格`；起点 `(1, 1)`，终点 `(18, 18)`。
@@ -179,6 +181,14 @@ python -B -m week01.theta_star3d.animate_theta_star3d --save theta_star3d.gif
 
 补充验证：基于 `clearance_margin=0.35 m`、`seed=42` 的 RRT* 路径（原长 `41.13 m`，最小净空 `0.357 m`），安全 B 样条（`subdiv=1`）输出平滑曲线长 `40.55 m`、最小净空 `0.258 m`，全程无碰撞且满足 `0.25 m` 安全裕度。
 
+**三维扩展对照结果（14×10×7 体素，`1.0 m/体素`，起点 `(1, 2, 1)` → 终点 `(12, 7, 1)`，seeds `0..9`）**
+
+| 三维算法 | 成功率 | 3D 航程 mean ± std (m) | 3D 航程 min..max (m) | 总爬升 (m) | 中位耗时 (ms) |
+| --- | --- | --- | --- | --- | --- |
+| 3D A*（复用 `week01`） | 10/10 (100%) | 22.00 ± 0.00 | 22.00 .. 22.00 | 2.00 | 1.16 |
+| 3D Theta*（复用 `week01`） | 10/10 (100%) | 14.97 ± 0.00 | 14.97 .. 14.97 | 2.00 | 21.27 |
+| 3D RRT*（`max_iter=1600, step=1.6, R=3.2`） | 10/10 (100%) | 14.47 ± 0.20 | 14.02 .. 14.70 | 1.86 | 258.21 |
+
 **运行与验证命令**
 
 ```powershell
@@ -186,10 +196,45 @@ python -B -m week01.theta_star3d.animate_theta_star3d --save theta_star3d.gif
 python -B -m unittest discover -s week01 -p "test_*.py" -v
 python -B -m unittest discover -s week02 -p "test_*.py" -v
 
-# 动画与图表导出（Anaconda Python）
+# 二维动画与图表导出（Anaconda Python）
 D:\environment\anaconda3\python.exe -B -m week02.rrt_star.animate_rrt_star --seed 42 --save week02/outputs/rrt_star.gif
 D:\environment\anaconda3\python.exe -B -m week02.smoothing.smooth_path --save week02/outputs/smoothing_clearance.png
 D:\environment\anaconda3\python.exe -B -m week02.benchmark.compare_planners --save week02/outputs/benchmark_comparison.png
+
+# 三维动画、3D 对比图与 Plotly 3D 交互网页导出（Anaconda Python）
+D:\environment\anaconda3\python.exe -B -m week02.benchmark3d.rrt_star3d --seed 42 --save week02/outputs/rrt_star3d.gif
+D:\environment\anaconda3\python.exe -B -m week02.benchmark3d.compare_3d --save week02/outputs/benchmark_3d_comparison.png --html week02/outputs/benchmark_3d_interactive.html
+```
+
+## 第 3 周 · 覆盖路径、TSP 与多架次规划记录
+
+第 3 周三个模块位于 `week03/` 目录（并已统一接入 [planners/](planners/__init__.py)）：`cpp` 与 `tsp_ga` 仅依赖 Python 标准库，`vrp_ortools` 使用 Anaconda `base` 中安装的 `ortools 9.15.6755`。
+
+| 模块 | 脚本 | 产物 |
+| --- | --- | --- |
+| 光伏方阵 2D CPP 与多架次切分 | [cpp/pv_cpp.py](week03/cpp/pv_cpp.py) | [cpp_heading_and_sorties.png](week03/outputs/cpp_heading_and_sorties.png) |
+| 手写 GA（OX）与 2-opt 30 点 TSP | [tsp_ga/ga_tsp.py](week03/tsp_ga/ga_tsp.py) | [tsp_ga_convergence.png](week03/outputs/tsp_ga_convergence.png) |
+| OR-Tools 100 点多架次与不对称 VRP | [vrp_ortools/multi_sortie_vrp.py](week03/vrp_ortools/multi_sortie_vrp.py) | [vrp_100pts_sorties.png](week03/outputs/vrp_100pts_sorties.png) |
+
+**验收结果摘要**
+- **光伏 2D CPP**（25° 倾斜不规则方阵 + 升压站禁飞区，`swath_spacing=12.0 m`，安全外扩 `buffer_m=2.0 m`）：
+  - 显式 Boustrophedon 单元分解切出 **4 个无障碍子单元（C1–C4）**，单元内严格奇偶交替牛耕、单元间通过可见性图安全绕障。最优主航向角 `25°`（与阵列长边对齐）：总航程 `1754.5 m`（扫描 `1547.3 m`，空飞占比 `11.8%`）、`26` 次转弯、可飞区覆盖率 **`99.7%`**，全航段严格避开禁飞区及 2 m 缓冲；最差角 `110°` 总长 `1919.9 m`（空飞 `17.6%`，`40` 次转弯）。
+  - 按 `max_sortie_length_m=950 m` 结合航带内二分精确预算断点插值，切分为 **3 个闭合架次**（`950.0 m`、`950.0 m`、`870.1 m`，含 **2 个精确断点**，总长 `2770.1 m`，相比仅按端点切分少 1 个架次并节省 `272.4 m`），所有扫描段 100% 完整飞行无漏扫；`150 m` 紧预算与禁飞区内起降点均准确报告不可行。
+  - CLI 额外支持相机参数直连（`--altitude`、`--hfov`、`--side-overlap`）与主航向转弯惩罚（`--turn-penalty`）。
+- **30 点 TSP（`seed=42`）**：纯手写 GA（OX + 倒置变异）收玫至 `1092.18 m`（相对参考最优 `Gap = +4.01%`），`NN + 2-opt` 与 `GA + 2-opt` 均达 `1050.08 m`（`0.00%`）。
+- **OR-Tools 100 点多架次 VRP（`seed=42`，`max_sortie_cost=900 m`）**：自动求得 **5 个闭合架次**（`860.1 / 778.2 / 710.3 / 873.8 / 756.8 m`，总航程 `3979.13 m`），严格通过全点单次访问与浮点航程校验；12 点山地非线性坡度不对称算例正向能耗 `893.94` vs 反向 `1370.28`（反向惩罚 `+53.3%`）；`max_sortie_cost=200 m` 及 `max_vehicles=1` 均准确报告不可行。
+
+**运行与验证命令**
+
+```powershell
+# 单元测试（Anaconda base 运行全部 89 项，含 OR-Tools VRP）
+D:\environment\anaconda3\python.exe -B -m unittest discover -s week03 -p "test_*.py" -v
+D:\environment\anaconda3\python.exe -B -m unittest planners.test_planners -v
+
+# 导出第 3 周全部可视化图表
+D:\environment\anaconda3\python.exe -B -m week03.cpp.pv_cpp --save week03/outputs/cpp_heading_and_sorties.png
+D:\environment\anaconda3\python.exe -B -m week03.tsp_ga.ga_tsp --save week03/outputs/tsp_ga_convergence.png
+D:\environment\anaconda3\python.exe -B -m week03.vrp_ortools.multi_sortie_vrp --save week03/outputs/vrp_100pts_sorties.png
 ```
 
 ## 参考资料

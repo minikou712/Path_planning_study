@@ -18,10 +18,17 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 
 
 def collect_source_files(root: Path, include_tests: bool = True) -> list[Path]:
-    """按周次顺序收集全部非空 Python 源码文件。"""
+    """按模块顺序收集 planners 与各 week* 下全部非空 Python 源码文件。"""
     files: list[Path] = []
-    for week_dir in sorted(p for p in root.iterdir() if p.is_dir() and p.name.startswith("week")):
-        for py_file in sorted(week_dir.rglob("*.py")):
+    source_dirs: list[Path] = []
+    planners_dir = root / "planners"
+    if planners_dir.is_dir():
+        source_dirs.append(planners_dir)
+    source_dirs.extend(
+        sorted(p for p in root.iterdir() if p.is_dir() and p.name.startswith("week"))
+    )
+    for target_dir in source_dirs:
+        for py_file in sorted(target_dir.rglob("*.py")):
             if "__pycache__" in py_file.parts:
                 continue
             if py_file.name == "__init__.py" and py_file.stat().st_size == 0:
