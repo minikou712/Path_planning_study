@@ -29,7 +29,7 @@ def collect_source_files(root: Path, include_tests: bool = True) -> list[Path]:
     )
     for target_dir in source_dirs:
         for py_file in sorted(target_dir.rglob("*.py")):
-            if "__pycache__" in py_file.parts:
+            if {"__pycache__", ".cache", ".venv"}.intersection(py_file.relative_to(target_dir).parts):
                 continue
             if py_file.name == "__init__.py" and py_file.stat().st_size == 0:
                 continue

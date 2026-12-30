@@ -1,0 +1,344 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>黄山 · 御 3 任务预演</title>
+<style>
+*{box-sizing:border-box} :root{--bg:#f1f4f2;--ink:#142e33;--mute:#526b6e;--rule:#d6e1de;--green:#006e5b;--risk:#af3d23}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 Inter,"Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums}
+main{width:min(1250px,94%);margin:0 auto;padding:24px 0 36px}header,.row,nav,.tools,.legend,.transport,.quick{display:flex;align-items:center;flex-wrap:wrap;gap:10px}header,.row{justify-content:space-between}h1,h2,p{margin:0}h1{font-size:clamp(24px,2.9vw,34px);letter-spacing:-.03em}h2{font-size:17px}p,.muted,footer,.quiet{color:var(--mute)}nav{gap:16px}a{color:var(--green);text-underline-offset:4px}.quiet,footer{font-size:13px}
+select,button{background:#fff;border:1px solid #bbceca;border-radius:6px;padding:7px 12px;color:var(--ink);font:inherit;cursor:pointer}button:hover,button[aria-pressed=true]{background:#e2f3ed;color:var(--green);border-color:#71b6a1}button:disabled{opacity:.46;cursor:default}button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid #eab153;outline-offset:2px}.tools{margin:18px 0 14px;justify-content:space-between;border-top:1px solid #c8d6d3;padding-top:14px}.tools select{font-weight:600;max-width:100%}#risk{color:var(--risk)}.quick{gap:6px}.quick button{padding:6px 10px}
+.panel{border:1px solid var(--rule);border-radius:12px;overflow:hidden;background:#fff}.grid{display:grid;grid-template-columns:minmax(0,1.58fr) minmax(340px,1fr)}.scene{position:relative;min-height:442px;background:#10282f;color:#f5fffd;isolation:isolate;overflow:hidden}#scene{position:absolute;inset:0;width:100%;height:100%;cursor:grab;touch-action:none}#scene:active{cursor:grabbing}.overlay{position:absolute;z-index:1;left:18px;right:18px;pointer-events:none}.top{top:14px;display:flex;align-items:flex-start;justify-content:space-between;gap:8px}.overlay button{pointer-events:auto;color:white;background:#112e36cb;border:1px solid #93bcb971;padding:4px 9px;font-size:13px}.overlay button:hover{background:#265059}.overlay .tag{border-radius:6px;background:#0d282feb;padding:7px 11px;max-width:65%}.legend{bottom:12px;font-size:12px;background:#0d282fdf;padding:6px 10px;border-radius:5px;right:auto}.legend span:before{content:'';display:inline-block;width:12px;height:3px;vertical-align:middle;margin-right:5px;background:var(--c)}
+.info{padding:17px 20px;min-width:0}.metrics{display:grid;grid-template-columns:repeat(3,1fr);gap:13px 6px;margin:14px 0;padding:14px 0;border-block:1px solid var(--rule)}dt{color:var(--mute);font-size:13px}dd{margin:0;font-size:clamp(17px,1.65vw,23px);font-weight:600;line-height:1.3}#phase{color:var(--green);font-weight:600}#profile{width:100%;height:144px;display:block;margin:4px 0;cursor:crosshair}.risk{color:var(--risk)}.callout{padding:9px 11px;margin-top:9px;font-size:14px;border-radius:5px;background:#e8f4f0}.callout.risk{background:#fff0e7}#summary{font-size:13px}.tabs{gap:6px}.tabs button{font-size:13px;padding:4px 8px}.tabs #direct[aria-pressed=true]{color:#a63d23;border-color:#dc9e81;background:#fff0e7}.transport{border-top:1px solid var(--rule);padding:13px 18px 10px;gap:10px}#play{background:var(--green);color:white;border:0;min-width:86px}#scrub{flex:1;min-width:125px;accent-color:var(--green);cursor:pointer}#clock{font-size:14px;white-space:nowrap}#speed{padding:6px 7px}.bottom{padding:0 18px 14px}.bottom .quiet{max-width:100%;overflow-wrap:anywhere}.bottom button{font-size:13px}.totals{margin:18px 0;display:grid;grid-template-columns:repeat(4,1fr);gap:12px}.totals div{padding-left:16px;border-left:1px solid #bfceca;color:var(--mute);font-size:14px}.totals div:first-child{padding:0;border:0}.totals strong{display:block;font-size:21px;color:var(--ink)}.totals strong.risk{color:var(--risk)}footer{border-top:1px solid var(--rule);padding-top:13px}footer p+p{margin-top:6px}
+@media(max-width:910px){.grid{grid-template-columns:1fr}.scene{min-height:360px}.bottom{gap:10px}.info{padding:14px 16px}.metrics{margin:9px 0;padding:10px 0}main{width:95%;padding:14px 0}.tools{margin:12px 0}.quick{flex-wrap:wrap}.totals{grid-template-columns:1fr 1fr}.totals div:nth-child(3){border:0;padding:0}#scrub{order:5;flex-basis:100%}.transport{justify-content:space-between}nav{gap:12px}.tools button,select{font-size:14px}.legend{gap:8px;left:10px;bottom:8px}.top{top:9px;left:10px;right:10px}.overlay .tag{font-size:13px}.scene .quick{gap:3px}.overlay button{padding:4px 7px}.info h2{font-size:16px}}@media(max-width:480px){.scene{min-height:300px}nav{font-size:13px}.tools select{max-width:100%}.tools .quick{gap:5px}.tools .quick button{padding:6px 9px}#profile{height:133px}.legend{font-size:11px}.top .tag{max-width:55%}.bottom .quiet{font-size:12px}.transport{padding-inline:12px}}
+#compare{background:#006e5b;color:white;border:0;font-size:14px;margin-top:8px}
+#obstacleNote{font-size:14px;margin-top:8px}button[hidden]{display:none}
+</style></head>
+<body><main>
+<header><div><h1>黄山 · 御 3 任务预演</h1><p>普通版 Mavic 3　/　DJI Fly 航线　/　AW3D30 地表</p></div>
+<nav><a href="earth_preview.kmz" download>Google Earth 预览</a><a href="missions.csv" download>任务汇总</a><a href="legs.zip" download>航段记录</a><a href="report.md" download>预演报告</a></nav></header>
+<div class="tools"><div class="quick"><select id="area" aria-label="地块"></select><select id="part" aria-label="分段或样件"></select><button id="prev" aria-label="上一段">←</button><button id="next" aria-label="下一段">→</button></div>
+<div class="quick"><button id="avoid">模拟避障</button><button id="sample">拍照样件</button><button id="lowest">计划最低点</button><button id="risk">直返风险最大处</button></div></div>
+<div class="panel"><div class="grid"><section class="scene">
+<canvas id="scene" aria-label="可拖动旋转、滚轮缩放的三维地表与飞行轨迹"></canvas>
+<div class="overlay top"><div class="tag" id="task"></div><div class="quick"><button id="plus" aria-label="放大">＋</button><button id="minus" aria-label="缩小">−</button><button id="top">俯视</button><button id="reset">复位</button></div></div>
+<div class="overlay legend"><span style="--c:#54f6e5">计划航迹</span><span style="--c:#ffdc7c">已飞</span><span style="--c:white">拍照点</span><span id="directKey" style="--c:#ff8668">直返假设</span></div></section>
+<section class="info"><div class="row"><h2 id="phase"></h2><span id="index" class="quiet"></span></div>
+<dl class="metrics"><div><dt>相对起飞点 m</dt><dd id="height"></dd></div><div><dt>离地高度 m</dt><dd id="agl"></dd></div><div><dt>已拍 / 计划</dt><dd id="shots"></dd></div><div><dt>真北偏航</dt><dd id="yaw"></dd></div><div><dt>云台俯仰</dt><dd id="pitch"></dd></div><div><dt>预计已用电</dt><dd id="battery"></dd></div></dl>
+<div class="row"><h2>地形剖面</h2><div class="quick tabs"><button id="plan" aria-pressed="true">计划航线</button><button id="direct" aria-pressed="false">直线返航</button></div></div>
+<canvas id="profile" aria-label="飞行高度线与地表高程剖面"></canvas>
+<p class="quiet" id="summary"></p><div id="verdict" class="callout"></div>
+<p id="obstacleNote"></p><button id="compare" hidden>查看绕行候选</button></section></div>
+<div class="transport"><button id="play">▶ 播放</button><span id="clock"></span><input id="scrub" type="range" step="0.01" min="0" aria-label="预演时间"><select id="speed" aria-label="播放速度"><option>1×</option><option>4×</option><option selected>12×</option><option>30×</option><option>60×</option></select><button id="restart">重置时间</button></div>
+<div class="row bottom"><span class="quiet" id="position"></span><div class="quick"><button id="photo">下一次拍照</button><button id="turn">折返点</button><button id="critical">最低净空</button></div></div></div>
+<div class="totals"><div>闭环总里程 · 含起降<strong id="distance"></strong></div><div>预计全程耗电<strong id="energy"></strong></div><div>计划最低地形净空<strong id="planned"></strong></div><div>直返最低地形净空<strong id="rth"></strong></div></div>
+<footer><p id="batch"></p><p id="method"></p><p>拖动地形旋转，滚轮缩放。剖面以模拟起飞点为零，实色区域为地表。起降垂线单独计时。未核实现场障碍物、实际起降点、设备轨迹平滑及高级智能返航。能耗为无风估算，普通版御 3 的设备端执行效果待验证。</p></footer>
+</main>
+<script>
+const data=__DATA__;
+const cfg=data.model;
+const el=id=>document.getElementById(id);
+const put=(id,value)=>el(id).textContent=value;
+const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
+const mix=(a,b,t)=>a+(b-a)*t;
+const angle=a=>((a+540)%360)-180;
+const fmt=t=>String(Math.floor(t/60)).padStart(2,'0')+':'+String(Math.floor(t%60)).padStart(2,'0');
+const meters=value=>value==null?'缺测':value.toFixed(2)+' m';
+const batch=data.missions.filter(m=>!m.sample);
+const groups={'预演样件':data.missions.filter(m=>m.sample)};
+if(data.demo)groups['模拟避障']=[data.demo];
+for(const m of batch)(groups[m.area]??=[]).push(m);
+const area=el('area'),part=el('part'),slider=el('scrub');
+for(const key of Object.keys(groups))area.add(new Option(key,key));
+const terrainNames=Object.keys(data.terrain);
+const hasConflict=m=>m.summary.obstacle_hits||m.summary.vertical_obstacle_ids||m.summary.direct_obstacle_hits;
+const obstacleExample=data.demo||data.missions.find(m=>m.detour)||data.missions.find(hasConflict);
+el('avoid').hidden=!obstacleExample;
+if(!data.demo&&!data.simulated)put('avoid','障碍冲突');
+const risks=batch.filter(m=>m.summary.direct_below>0);
+const worst=batch.filter(m=>m.direct).sort((a,b)=>a.direct[0]-b.direct[0])[0];
+const lowest=batch.filter(m=>m.minimum).sort((a,b)=>a.minimum[0]-b.minimum[0])[0];
+put('batch',terrainNames.length+' 个地块的 '+batch.length.toLocaleString()+' 个闭环中，有 '+risks.length+' 个存在提前直返净空不足。另附 '+groups['预演样件'].length+' 份样件。'+(data.blocked.length?'跳过 '+data.blocked.join('、')+'。':'')+(data.zoneNote||''));
+put('method','直返情景按水平距离分档。超过 50 m 时先升至相对 '+cfg.rth_m+' m 或保持更高的当前高度，5 至 50 m 内保持当前高度，5 m 及以内按原地降落处理。直返图优先展示有障碍冲突的情景，其余按最低地形净空选取。');
+let original,mission,grid,points,summary,climbs,photos,criticalTime,mode='plan',time=0,playing=false,lastTick;
+let azimuth,tilt,zoom,project,baseLayer,profileLayer,trigger;
+function surface(x,y){
+ const j=Math.floor(x),i=Math.floor(y);let z=0;
+ for(const row of [i,i+1])for(const col of [j,j+1]){
+   const weight=(1-Math.abs(col-x))*(1-Math.abs(row-y));
+   if(weight<1e-8)continue;
+   const sample=grid.z[row]?.[col];if(sample==null)return null;
+   z+=sample*weight;
+ }
+ return z-mission.origin;
+}
+function prepare(canvas,background=false){
+ const node=background?document.createElement('canvas'):canvas;
+ const w=canvas.clientWidth,h=canvas.clientHeight,dpr=Math.min(2,window.devicePixelRatio||1);
+ node.width=Math.round(w*dpr);node.height=Math.round(h*dpr);
+ const ctx=node.getContext('2d');ctx.scale(dpr,dpr);
+ return {node,ctx,w,h};
+}
+function path(ctx,pts,stroke,width){
+ ctx.beginPath();pts.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y));
+ ctx.strokeStyle=stroke;ctx.lineWidth=width;ctx.lineJoin='round';ctx.stroke();
+}
+function dot(ctx,x,y,r,color){ctx.beginPath();ctx.arc(x,y,r,0,2*Math.PI);ctx.fillStyle=color;ctx.fill()}
+function progress(t,total,ramp){
+ if(t<=0)return 0;if(t>=total)return 1;
+ if(t<ramp)return t*t/(2*ramp*(total-ramp));
+ if(t>total-ramp)return 1-(total-t)**2/(2*ramp*(total-ramp));
+ return (t-ramp/2)/(total-ramp);
+}
+function at(t){
+ const first=points[0],last=points.at(-1);
+ let i=0;while(i+1<points.length&&points[i+1].arrival<=t)i++;
+ const p=points[i],q=points[i+1];
+ const state={...p,i,phase:'到点停稳',photos:photos[i],climb:climbs[i],index:String(i)};
+ if(t<first.arrival){
+   state.phase='垂直起飞';state.h=first.h*progress(t,first.arrival,mission.up);state.climb=state.h;
+   state.pitch=first.pitch==null?null:0;state.index='地面 → 0';
+ }else if(t>=last.depart){
+   state.phase=t>=mission.duration?'预演结束':'垂直降落';
+   state.h=last.h*(1-progress(t-last.depart,mission.duration-last.depart,mission.down));
+   state.photos=summary.photos;state.index=i+' → 地面';
+ }else if(t<p.depart){
+   const prev=points[i-1]?.pitch??0,rot=Math.abs((p.pitch??0)-prev)/cfg.pitch_dps;
+   if(t-p.arrival<rot){state.pitch=mix(prev,p.pitch,(t-p.arrival)/rot);state.phase='云台调姿'}
+   else if(p.photo&&t>=p.depart-cfg.photo_s){state.phase='拍照';state.photos++}
+   else if(i===mission.turn)state.phase='折返点停稳';
+ }else{
+   const u=progress(t-p.depart,q.arrival-p.depart,p.ramp);
+   state.x=mix(p.x,q.x,u);state.y=mix(p.y,q.y,u);state.h=mix(p.h,q.h,u);
+   state.yaw=angle(p.yaw+angle(q.yaw-p.yaw)*(t-p.depart)/(q.arrival-p.depart));
+   state.climb+=Math.max(0,state.h-p.h);state.photos+=p.photo;state.index=i+' → '+(i+1);
+   state.phase=i>=mission.turn?'原路返航':'沿线作业';
+ }
+ return state;
+}
+function pointOnLeg(i,u){
+ const p=points[i],q=points[i+1],duration=q.arrival-p.depart;
+ let a=0,b=duration;
+ for(let n=0;n<32;n++){const mid=(a+b)/2;if(progress(mid,duration,p.ramp)<u)a=mid;else b=mid}
+ return p.depart+(a+b)/2;
+}
+function makeScene(){
+ const {ctx,w,h,node}=prepare(el('scene'),true);
+ baseLayer=node;
+ const sky=ctx.createLinearGradient(0,0,0,h);sky.addColorStop(0,'#193940');sky.addColorStop(1,'#091d27');
+ ctx.fillStyle=sky;ctx.fillRect(0,0,w,h);
+ const nx=grid.z[0].length-1,ny=grid.z.length-1;
+ const sx=grid.width/nx,sy=grid.height/ny,c=Math.cos(azimuth),s=Math.sin(azimuth),v=Math.sin(tilt),u=Math.cos(tilt);
+ const camera=(x,y,z)=>[x*sx*c-y*sy*s,(x*sx*s+y*sy*c)*v-z*u,(x*sx*s+y*sy*c)*u+z*v];
+ const vertices=points.map(p=>camera(p.x,p.y,p.h));
+ vertices.push(camera(points[0].x,points[0].y,0));
+ if(mode==='direct')vertices.push(camera(trigger.x,trigger.y,mission.direct[3]),camera(points[0].x,points[0].y,mission.direct[3]));
+ const xs=vertices.map(p=>p[0]),ys=vertices.map(p=>p[1]);
+ const maxX=Math.max(...xs),minX=Math.min(...xs),maxY=Math.max(...ys),minY=Math.min(...ys);
+ const span=mission.demo?38:100;
+ const scale=zoom*Math.min((w-82)/Math.max(maxX-minX,span),(h-114)/Math.max(maxY-minY,mission.demo?56:80));
+ function xyz(x,y,z){const p=camera(x,y,z);return [w/2+(p[0]-(maxX+minX)/2)*scale,h/2+6+(p[1]-(maxY+minY)/2)*scale,p[2]]}
+ project=p=>xyz(p.x,p.y,p.h);
+ const heights=grid.z.flat().filter(z=>z!=null),low=Math.min(...heights),high=Math.max(...heights);
+ const tiles=[];
+ for(let y=0;y<ny;y++)for(let x=0;x<nx;x++){
+   const zs=[grid.z[y][x],grid.z[y][x+1],grid.z[y+1][x+1],grid.z[y+1][x]];
+   if(zs.includes(null))continue;
+   const pts=[[x,y],[x+1,y],[x+1,y+1],[x,y+1]].map(([a,b],i)=>xyz(a,b,zs[i]-mission.origin));
+   if(pts.every(p=>p[0]<0)||pts.every(p=>p[0]>w)||pts.every(p=>p[1]<0)||pts.every(p=>p[1]>h))continue;
+   const z=zs.reduce((a,b)=>a+b)/4;
+   const dx=(zs[1]+zs[2]-zs[0]-zs[3])/(2*sx),dy=(zs[3]+zs[2]-zs[0]-zs[1])/(2*sy);
+   const light=(.8+.46*dx+.38*dy)/Math.hypot(1,dx,dy);
+   const k=(z-low)/Math.max(high-low,1);
+   tiles.push({pts,depth:pts.reduce((a,b)=>a+b[2],0),fill:'hsl('+(181-k*98)+' '+(24-k*4)+'% '+(17+18*k+19*light)+'%)'});
+ }
+ for(const tile of tiles.sort((a,b)=>a.depth-b.depth)){
+   ctx.beginPath();tile.pts.forEach(([x,y])=>ctx.lineTo(x,y));ctx.closePath();ctx.fillStyle=tile.fill;ctx.fill();
+   ctx.strokeStyle=tile.fill;ctx.lineWidth=1;ctx.stroke();ctx.strokeStyle='#051e2338';ctx.lineWidth=.65;ctx.stroke();
+ }
+ for(const ring of grid.zones||[]){
+   const line=ring.map(([x,y])=>xyz(x,y,surface(x,y)??0));line.push(line[0]);path(ctx,line,'#ff8692',2);ctx.fillStyle='#e0254733';ctx.fill();
+ }
+ const track=points.map(project),home=project({...points[0],h:0});
+ for(const obstacle of mission.obstacles||grid.obstacles||[]){
+   const line=obstacle.vertices.map(([x,y,z])=>xyz(x,y,z-mission.origin));
+   const safety=obstacle.radius+(mission.margin??data.obstacleMargin);
+   ctx.lineCap='round';
+   path(ctx,line,'#ff4e432b',2*safety*scale);
+   path(ctx,line,'#471f22',Math.max(4,2*obstacle.radius*scale+2));
+   path(ctx,line,'#ff8673',Math.max(2,2*obstacle.radius*scale));
+   ctx.lineCap='butt';
+ }
+ const ground=points.map(p=>project({...p,h:surface(p.x,p.y)??p.h}));
+ path(ctx,ground,'#0c2a2a91',4);
+ for(let i=0;i<points.length;i+=Math.max(1,Math.ceil(points.length/15))){path(ctx,[track[i],ground[i]],'#82eedf8f',1)}
+ path(ctx,[home,...track],'#002a33da',5);path(ctx,[home,...track],'#54f6e5',2.6);
+ for(const i of mission.conflicts||[])path(ctx,[track[i],track[i+1]],'#ff4538',6);
+ for(const i of mission.extra||[])dot(ctx,track[i][0],track[i][1],5,'#52ffee');
+ for(let i=0;i<points.length;i++)if(points[i].photo)dot(ctx,track[i][0],track[i][1],2.3,'white');
+ if(mode==='direct'){
+   const [min,i,t,alt]=mission.direct;
+   const start=project({...trigger,h:alt}),end=project({...points[0],h:alt});
+   path(ctx,[track[i],start,end,home],'#482729',5);ctx.setLineDash([7,3]);path(ctx,[track[i],start,end,home],'#ff8668',3);ctx.setLineDash([]);
+   const px=mix(start[0],end[0],t),py=mix(start[1],end[1],t);dot(ctx,px,py,6,'#fff');dot(ctx,px,py,4,'#db4824');
+   ctx.font='bold 13px Inter,sans-serif';ctx.textAlign='center';ctx.fillStyle='#642e24';ctx.fillRect(px-38,py-30,76,20);ctx.fillStyle='white';ctx.fillText(min.toFixed(1)+' m',px,py-16);
+ }
+ dot(ctx,home[0],home[1],10,'#11363d');ctx.fillStyle='#fff';ctx.textAlign='center';ctx.font='bold 12px Inter,sans-serif';ctx.fillText('H',home[0],home[1]+4);
+ const bar=[1,2,5,10,20,50,100,200,500].filter(n=>n*scale<85).at(-1)||1;
+ const yy=h-23;ctx.strokeStyle='#fff';path(ctx,[[w-20-bar*scale,yy-4],[w-20-bar*scale,yy],[w-20,yy],[w-20,yy-4]],'#fff',1.4);
+ ctx.textAlign='right';ctx.fillStyle='#fff';ctx.fillText(bar+' m',w-20,yy-8);
+ ctx.translate(w-37,83);ctx.rotate(azimuth);ctx.textAlign='center';ctx.fillText('N',0,-14);ctx.beginPath();ctx.moveTo(0,-11);ctx.lineTo(6,8);ctx.lineTo(0,4);ctx.lineTo(-6,8);ctx.fill();
+}
+function drawScene(state){
+ const cv=el('scene'),ctx=cv.getContext('2d'),w=cv.clientWidth,h=cv.clientHeight;
+ ctx.drawImage(baseLayer,0,0,w,h);
+ const here=project(state),shadow=project({...state,h:surface(state.x,state.y)??0});
+ const traveled=points.slice(0,state.i+1).map(project);
+ if(time>=points[0].arrival)path(ctx,[...traveled,here],'#ffdc7c',2.6);
+ path(ctx,[here,shadow],'#f7d485',1.4);
+ ctx.save();ctx.translate(here[0],here[1]);ctx.rotate(azimuth+state.yaw*Math.PI/180);
+ dot(ctx,0,0,state.phase==='拍照'?15:11,'#112e36');ctx.fillStyle=state.phase==='拍照'?'#fff':'#ffdc7c';ctx.beginPath();ctx.moveTo(0,-10);ctx.lineTo(6,6);ctx.lineTo(0,3);ctx.lineTo(-6,6);ctx.closePath();ctx.fill();ctx.restore();
+}
+function makeProfile(){
+ const {node,ctx,w,h}=prepare(el('profile'),true);profileLayer=node;
+ const direct=mode==='direct',values=[];
+ for(let i=0;i<=480;i++){
+   const f=i/480;
+   const p=direct?{x:mix(trigger.x,points[0].x,f),y:mix(trigger.y,points[0].y,f),h:mission.direct[3]}:at(mission.duration*f);
+   values.push([f,p.h,surface(p.x,p.y)]);
+ }
+ const all=values.flatMap(v=>v.slice(1)).filter(z=>z!=null);
+ const low=Math.floor((Math.min(...all)-2)/10)*10,high=Math.ceil((Math.max(...all)+2)/10)*10;
+ const x=t=>40+(w-54)*t,y=z=>h-24-(h-38)*(z-low)/(high-low);
+ ctx.fillStyle='#537270';ctx.textAlign='right';ctx.font='11px Inter,sans-serif';
+ for(let i=0;i<=4;i++){const z=low+(high-low)*i/4;path(ctx,[[x(0),y(z)],[x(1),y(z)]],'#dfebe9',1);ctx.fillText(+z.toFixed(1),34,y(z)+4)}
+ for(let i=0;i<values.length-1;i++){
+   const [f,z,g]=values[i];if(g==null)continue;
+   ctx.fillStyle=g>z-cfg.clearance_m&&direct?'#f4ceb9':'#c2dbce';ctx.fillRect(x(f),y(g),1+(w-54)/480,y(low)-y(g));
+ }
+ path(ctx,values.map(([f,z])=>[x(f),y(z)]),direct?'#bf4525':'#006e5b',2.3);
+ if(!direct)for(const p of points)if(p.photo)dot(ctx,x(p.arrival/mission.duration),y(p.h),2.1,'#cb7915');
+ if(direct){
+   const [m,i,f,z]=mission.direct;
+   path(ctx,[[x(f),y(z)],[x(f),y(z-m)]],'#af3d23',2);dot(ctx,x(f),y(z),4,'#af3d23');
+ }
+ ctx.fillStyle='#425e60';ctx.textAlign='left';ctx.fillText(direct?'触发点':'起飞',x(0),h-6);ctx.textAlign='right';ctx.fillText(direct?'起点上方':'降落',x(1),h-6);
+ ctx.textAlign='center';ctx.fillText(direct?'直线进度':'任务时间',x(.5),h-6);
+}
+function refresh(){
+ const s=at(time);drawScene(s);
+ const cv=el('profile'),ctx=cv.getContext('2d'),w=cv.clientWidth,h=cv.clientHeight;
+ ctx.drawImage(profileLayer,0,0,w,h);
+ if(mode==='plan'){const px=40+(w-54)*time/mission.duration;path(ctx,[[px,5],[px,h-24]],'#122e37',1.4)}
+ const ground=surface(s.x,s.y),used=100*(time/(cfg.hover_min*60)+cfg.mass_kg*9.80665*s.climb/(3600*cfg.climb_efficiency*cfg.battery_wh));
+ put('phase',s.phase);put('index','航点 '+s.index);put('height',s.h.toFixed(1));put('agl',ground==null?'缺测':(s.h-ground).toFixed(1));
+ put('yaw',s.yaw.toFixed(1)+'°');put('pitch',s.pitch==null?'未指定':s.pitch.toFixed(1)+'°');put('shots',s.photos+' / '+summary.photos);put('battery',used.toFixed(1)+'%');
+ put('position','WGS84　'+(grid.lon+s.x*grid.dx).toFixed(7)+'°，'+(grid.lat+s.y*grid.dy).toFixed(7)+'°');
+ put('clock',fmt(time)+' / '+fmt(mission.duration));slider.value=time;
+}
+function redraw(){
+ prepare(el('scene'));prepare(el('profile'));makeScene();makeProfile();refresh();
+}
+function pause(){playing=false;put('play','▶ 播放')}
+function setMode(newMode){
+ pause();mode=newMode;
+ el('plan').setAttribute('aria-pressed',mode==='plan');el('direct').setAttribute('aria-pressed',mode==='direct');
+ el('directKey').hidden=mode!=='direct';
+ const risk=hasConflict(mission)||summary.direct_below||summary.direct_unknown||summary.below||summary.unknown||summary.zone_hits||summary.direct_zone_hits;
+ el('verdict').className=risk?'callout risk':'callout';
+ let message='';
+ if(mode==='direct'){
+   const [min,i,t,h]=mission.direct;
+   trigger=points[i];time=trigger.arrival;
+   put('summary','航点 '+i+' 触发 · 水平段相对高度 '+h.toFixed(1)+' m · 最低点位于 '+(t*100).toFixed(1)+'%');
+   message=(mission.obstacleDirect?'该返航情景存在实体障碍冲突。':'')+'本段最低地形净空 '+meters(min)+'。'+(min<=0?'直线与地表相交。':min<cfg.clearance_m?'低于 '+cfg.clearance_m+' m 仿真要求。':'');
+   message+='图中虚线为假设路径，播放时沿原计划飞行。';
+ }else{
+   put('summary','相对高度 (m) · 橙点为拍照 · 点击剖面跳转时间');
+   message='计划航段最低地形净空 '+meters(summary.minimum_m)+'。';
+   if(summary.unknown)message+='有 '+summary.unknown+' 段无法确认。';
+   if(summary.direct_below)message+='提前直返有 '+summary.direct_below+' 个触发点低于 '+cfg.clearance_m+' m。';
+   else message+=mission.direct?'提前直返最低地形净空 '+meters(summary.direct_min_m)+'。':'本段仅涉及近距离降落。';
+ }
+ if(summary.direct_unknown)message+='直返存在缺测。';
+ if(summary.zone_hits||summary.direct_zone_hits)message+='有路径触及导入的禁飞区。';
+ put('verdict',message);redraw();
+}
+function jump(t){pause();time=clamp(t,0,mission.duration);if(mode==='direct')setMode('plan');else refresh()}
+function loadMission(source,detour=false){
+ original=source;
+ const m=detour?{...source,...source.detour,obstacleDirect:source.detour.obstacleDirect}:source;
+ if(m.obstacleDirect)m.direct=m.obstacleDirect;
+ mission=m;grid=data.terrain[m.area];summary=m.summary;time=0;azimuth=-.63;tilt=.86;zoom=1;
+ if(m.demo){azimuth=.38;tilt=.52}
+ let obstacleText='未加载实体障碍物图层，树木、杆塔与线缆等未核验。';
+ if(summary.obstacle_hits!=null){
+   const label=m.demo||data.simulated?'模拟障碍物':'导入的障碍物';
+   obstacleText=label+' · 缓冲 '+(m.margin??data.obstacleMargin)+' m。计划航段冲突 '+summary.obstacle_hits+' 次，提前直返冲突 '+summary.direct_obstacle_hits+' 次。';
+   if(summary.vertical_obstacle_ids)obstacleText+='起降垂线冲突。';
+   if(detour)obstacleText+='绕行后距障碍物表面最近 '+meters(m.gap)+'，原拍照点均保留。';
+   else if(m.demo&&summary.obstacle_hits)obstacleText+='红色为冲突航段，线缆穿过两个拍照点之间。';
+   if(summary.detour_status==='no_candidate'||m.detour_status==='no_candidate')obstacleText+='当前约束下未找到绕行候选。';
+ }
+ put('obstacleNote',obstacleText);el('obstacleNote').className=hasConflict(m)?'risk':'quiet';
+ el('compare').hidden=!source.detour;put('compare',detour?'查看原始航线':'查看绕行候选');
+ points=m.frames.map(([x,y,h,yaw,pitch,photo,arrival,depart,ramp])=>({x,y,h,yaw,pitch,photo,arrival,depart,ramp}));
+ photos=[0];climbs=[points[0].h];
+ for(let i=1;i<points.length;i++){
+   photos.push(photos.at(-1)+points[i-1].photo);
+   climbs.push(climbs.at(-1)+Math.max(0,points[i].h-points[i-1].h));
+ }
+ criticalTime=m.minimum?pointOnLeg(m.minimum[1],m.minimum[2]):0;
+ slider.max=m.duration;put('task',m.area+' / '+m.name+(detour?' · 绕行':'')+' · '+points.length+' 点');
+ put('distance',summary.distance_m.toFixed(1)+' m');put('energy',summary.energy_wh.toFixed(2)+' Wh · '+summary.battery_pct.toFixed(1)+'%');
+ put('planned',meters(summary.minimum_m));put('rth',m.direct?meters(summary.direct_min_m):'原地降落');
+ el('planned').className=summary.below||summary.unknown?'risk':'';el('rth').className=summary.direct_below||summary.direct_unknown?'risk':'';
+ el('photo').disabled=!summary.photos;el('direct').disabled=!m.direct;el('critical').disabled=!m.minimum;
+ el('prev').disabled=part.selectedIndex===0;el('next').disabled=part.selectedIndex===part.options.length-1;
+ setMode('plan');
+ if(detour)jump(points[m.extra[0]].arrival);
+ else if(m.conflicts?.length)jump(pointOnLeg(m.conflicts[0],.5));
+}
+function choose(m){
+ area.value=m.demo?'模拟避障':m.sample?'预演样件':m.area;part.replaceChildren();
+ const list=groups[area.value];
+ list.forEach((item,i)=>part.add(new Option(item.name.replace('.kmz','')+(hasConflict(item)?' · 障碍冲突':item.summary.direct_below?' · 直返不足':''),i)));
+ part.selectedIndex=list.indexOf(m);loadMission(m);
+}
+function advance(now){
+ if(!playing)return;
+ time=Math.min(mission.duration,time+(now-lastTick)*parseFloat(el('speed').value)/1000);lastTick=now;refresh();
+ if(time>=mission.duration)pause();else animation=requestAnimationFrame(advance);
+}
+let animation;
+el('play').onclick=()=>{
+ if(playing){pause();return}
+ if(mode==='direct')setMode('plan');if(time>=mission.duration)time=0;
+ playing=true;put('play','Ⅱ 暂停');lastTick=performance.now();cancelAnimationFrame(animation);animation=requestAnimationFrame(advance);
+};
+area.onchange=()=>choose(groups[area.value][0]);part.onchange=()=>loadMission(groups[area.value][part.selectedIndex]);
+el('prev').onclick=()=>{part.selectedIndex--;part.onchange()};el('next').onclick=()=>{part.selectedIndex++;part.onchange()};
+el('sample').onclick=()=>choose(groups['预演样件'].find(m=>m.name==='camera.kmz'));
+el('avoid').onclick=()=>choose(obstacleExample);
+el('compare').onclick=()=>loadMission(original,mission===original);
+el('risk').disabled=!worst;el('risk').onclick=()=>{choose(worst);setMode('direct')};
+el('lowest').disabled=!lowest;el('lowest').onclick=()=>{choose(lowest);jump(criticalTime)};
+el('critical').onclick=()=>jump(criticalTime);el('turn').onclick=()=>jump(points[mission.turn].arrival);
+el('photo').onclick=()=>{
+ const times=points.filter(p=>p.photo).map(p=>p.depart-cfg.photo_s/2);jump(times.find(t=>t>time+.01)??times[0]);
+};
+slider.oninput=()=>jump(+slider.value>=mission.duration-.01?mission.duration:+slider.value);el('restart').onclick=()=>jump(0);
+el('plan').onclick=()=>setMode('plan');el('direct').onclick=()=>setMode('direct');
+el('profile').onclick=e=>{if(mode==='plan')jump(mission.duration*(e.offsetX-40)/(el('profile').clientWidth-54))};
+function moveView(){makeScene();refresh()}
+el('reset').onclick=()=>{azimuth=-.63;tilt=.86;zoom=1;moveView()};el('top').onclick=()=>{azimuth=0;tilt=Math.PI/2;zoom=1;moveView()};
+function scaleScene(factor){zoom=clamp(zoom*factor,.22,4);moveView()}
+el('plus').onclick=()=>scaleScene(1.2);el('minus').onclick=()=>scaleScene(1/1.2);
+const scene=el('scene');let drag;
+scene.addEventListener('wheel',e=>{e.preventDefault();scaleScene(e.deltaY<0?1.1:1/1.1)},{passive:false});
+scene.onpointerdown=e=>{scene.setPointerCapture(e.pointerId);drag=[e.clientX,e.clientY,azimuth,tilt]};
+scene.onpointermove=e=>{if(!drag)return;azimuth=drag[2]+(e.clientX-drag[0])*.008;tilt=clamp(drag[3]-(e.clientY-drag[1])*.006,.24,Math.PI/2);moveView()};
+scene.onlostpointercapture=()=>drag=null;
+new ResizeObserver(redraw).observe(document.querySelector('.scene'));
+window.addEventListener('resize',redraw);
+if(location.hash==='#obstacles'&&obstacleExample)choose(obstacleExample);
+else{choose(worst||batch[0]);jump(points[Math.floor(mission.turn/2)].arrival)}
+</script></body></html>

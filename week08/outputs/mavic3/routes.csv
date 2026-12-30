@@ -1,0 +1,21 @@
+﻿key,source_points,status,reason,parts,exported_points,photos
+matched_high_01_98_capg,2925,verified,,73,5921,2408
+matched_high_02_98_capg,2530,verified,,63,5121,2007
+matched_high_03_98_capg,2727,verified,,71,5523,2185
+matched_high_04_98_capg,2595,verified,,62,5250,2147
+matched_high_05_98_capg,2497,verified,,63,5055,2133
+matched_medium_01_98_capg,2507,verified,,62,5074,1981
+matched_medium_02_98_capg,2522,verified,,60,5102,2068
+matched_medium_03_98_capg,2418,verified,,60,4894,2005
+matched_medium_04_98_capg,2552,verified,,60,5162,2068
+matched_medium_05_98_capg,2520,verified,,64,5102,2053
+matched_low_01_98_capg,2661,verified,,58,5378,2171
+matched_low_02_98_capg,2770,verified,,59,5597,2292
+matched_low_03_98_capg,2740,verified,,61,5539,2188
+matched_low_04_98_capg,2697,blocked,"航段 231→232 净空未通过 (unknown, nodata)",0,0,0
+matched_low_05_98_capg,2589,verified,,61,5237,2135
+matched_minimal_01_98_capg,2926,verified,,62,5912,2337
+matched_minimal_02_98_capg,2821,verified,,58,5698,2236
+matched_minimal_03_98_capg,2949,verified,,61,5957,2361
+matched_minimal_04_98_capg,2850,verified,,59,5757,2223
+matched_minimal_05_98_capg,2855,verified,,59,5767,2220

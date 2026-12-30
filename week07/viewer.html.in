@@ -1,0 +1,233 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>黄山航段净空核验</title>
+<style>
+*{box-sizing:border-box}
+:root{--ink:#142e32;--green:#006e5c;--red:#b54322;--gold:#935613;--line:#d5e0de}
+body{margin:0;background:#f4f6f3;color:var(--ink);font:15px/1.65 Inter,"Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:1260px;margin:auto;padding:30px 4vw 46px}header,.row,nav,.step{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+h1,h2,p{margin:0}h1{font-size:clamp(24px,3vw,36px);letter-spacing:-.03em}h2{font-size:18px}
+p,footer,.muted{color:#516968}header p{margin-top:6px}nav{gap:16px}a{color:var(--green);text-underline-offset:4px}
+.summary{display:grid;grid-template-columns:repeat(4,1fr);margin:20px 0;border-block:1px solid var(--line);padding:15px 0;gap:14px}
+.summary b{display:block;font-size:clamp(24px,2.5vw,32px);font-weight:600;line-height:1.3}.summary div+div{border-left:1px solid var(--line);padding-left:24px}
+select,button{font:inherit;background:white;color:var(--ink);border:1px solid #b5c9c4;border-radius:6px;padding:7px 14px;cursor:pointer}select{max-width:100%;font-weight:600}button:hover{background:#e3f2ed}button:disabled{opacity:.45;cursor:default}
+.tools{display:flex;gap:8px;flex-wrap:wrap}#demo{color:var(--red)}#gap{color:var(--gold)}
+.panel{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.12fr);gap:28px;background:#fff;padding:24px;margin:15px 0;border:1px solid var(--line);border-radius:10px}
+#map{width:100%;display:block;aspect-ratio:1;cursor:crosshair;margin:14px 0 8px;background:#dae4db}
+#plot{width:100%;height:216px;display:block;margin:8px 0 3px}.label{font-size:13px;color:#526967}.legend{display:flex;gap:15px;flex-wrap:wrap;align-items:center}.legend span:before{display:inline-block;content:"";height:3px;width:16px;vertical-align:middle;margin-right:5px;background:var(--color)}
+.step{margin:15px 0 14px;flex-wrap:nowrap;gap:10px}input{min-width:30px;flex:1;accent-color:var(--green)}.step button{padding:4px 10px}strong{color:var(--green)}.below{color:var(--red)}.unknown{color:var(--gold)}
+#result{background:#f2f7f5;border-radius:6px;padding:10px 14px;font-weight:600;margin:10px 0 14px}#result.below{background:#fff0eb}#result.unknown{background:#fcf2df}
+.details{display:grid;grid-template-columns:1fr 1fr;gap:10px 20px;margin:0}.details div{border-top:1px solid var(--line);padding-top:7px}dt{font-size:13px;color:#516968}dd{margin:0;font-size:17px;font-weight:600}
+footer{font-size:14px}footer p+p{margin-top:6px}#description{margin:12px 0 0}
+@media(max-width:850px){.panel{grid-template-columns:1fr;padding:16px;gap:20px}.summary{grid-template-columns:repeat(2,1fr)}.summary div:nth-child(3){padding:0;border:0}.tools button{padding:6px 9px;font-size:14px}main{padding-top:16px}dd{font-size:15px}nav{gap:11px}#plot{height:197px}}
+</style>
+</head>
+<body>
+<main>
+<header><div><h1>黄山航段净空核验</h1><p>AW3D30 地表模拟 · 20 个地块 · WGS84 / UTM 50N</p></div>
+<nav><a href="routes.csv">航迹汇总</a><a href="waypoints.csv">航点与姿态</a><a href="issues.csv">异常航段</a><a href="metadata.json">数据来源</a></nav></header>
+<div class="summary">
+<div><span>归档航迹</span><b id="routes"></b></div><div><span>已检查航段</span><b id="segments"></b></div>
+<div><span id="passedLabel"></span><b id="passed" style="color:var(--green)"></b></div><div><span>无法确认的航迹</span><b id="unknown" class="unknown"></b></div>
+</div>
+<div class="row"><select id="choose" aria-label="选择地块或示例"></select>
+<div class="tools"><button id="worst">最低净空</button><button id="home">返航起点</button><button id="gap">查看缺测区</button><button id="demo">返航反例</button></div></div>
+<p id="description"></p>
+<div class="panel">
+<section>
+<div class="row"><h2>航迹与地形</h2><span class="label">北 ↑　点击航迹选段</span></div>
+<canvas id="map" aria-label="航迹与高程底图"></canvas>
+<div class="label legend"><span style="--color:#006e5c">检查通过</span><span style="--color:#c9720b">缺测</span><span style="--color:#bd3317">低于要求</span><span style="--color:#142e32">机头方向</span></div>
+</section>
+<section>
+<div class="row"><h2 id="title"></h2><span id="phase" class="muted"></span></div>
+<div class="step"><button id="prev" aria-label="上一个航段">←</button><input aria-label="航段起点序号" type="range" id="position" min="0" step="1"><button id="next" aria-label="下一个航段">→</button></div>
+<div class="label legend"><span style="--color:#006e5c">离地高度</span><span style="--color:#ba4b23" id="limit"></span></div>
+<canvas id="plot" aria-label="当前航段的连续净空剖面"></canvas>
+<div id="result" aria-live="polite"></div>
+<dl class="details">
+<div><dt>起点经度</dt><dd id="lon"></dd></div><div><dt>起点纬度</dt><dd id="lat"></dd></div>
+<div><dt>航点高程</dt><dd id="altitude"></dd></div><div><dt>地表高程</dt><dd id="terrain"></dd></div>
+<div><dt>机头偏航 · 真北顺时针</dt><dd id="yaw"></dd></div><div><dt>云台俯仰 · 水平为零</dt><dd id="pitch"></dd></div>
+</dl>
+</section>
+</div>
+<footer>
+<p><span id="sample"></span> <a href="inspection/waypoints.csv">示例航点</a></p>
+<p>逐格检查双线性地表上的净空极小值。剖面按航段进度绘制，浅橙色表示地表缺测。底图原始采样约 30 m，高程沿用 DSM 基准，垂直基准和精度待核实。地表检查未涵盖实际线缆、组件或飞行动力学。</p>
+</footer>
+</main>
+<script>
+const data = __DATA__;
+const el = id => document.getElementById(id);
+const text = (id, value) => el(id).textContent = value;
+const colors = {pass:'#006e5c',unknown:'#c9720b',below:'#bd3317'};
+const bands = {high:'高起伏',medium:'中起伏',low:'低起伏',minimal:'极缓'};
+const chooser = el('choose');
+const slider = el('position');
+let task, points, raster, current, background;
+for (const key of ['routes','segments','passed','unknown']) text(key, data[key].toLocaleString('zh-CN'));
+text('passedLabel','通过 '+data.threshold+' m 核验的航迹');
+text('limit',data.threshold+' m 净空要求');
+text('sample','下拉列表展示 98% 覆盖目标的 20 条 CAPG 航迹，共 '+data.waypointCount.toLocaleString('zh-CN')+' 个航点。另附 high_01 的独立 CSV 返航反例，单独统计。');
+for (const t of data.tasks) {
+  const label = t.name === 'inspection' ? 'CSV 返航反例 · high_01' : t.name+' · '+bands[t.name.split('_')[0]];
+  chooser.add(new Option(label,t.name));
+}
+function prepare(canvas) {
+  const ratio = window.devicePixelRatio || 1;
+  const w = canvas.clientWidth, h = canvas.clientHeight;
+  canvas.width = Math.round(w*ratio);
+  canvas.height = Math.round(h*ratio);
+  const ctx = canvas.getContext('2d');
+  ctx.scale(ratio,ratio);
+  return {ctx,w,h};
+}
+function surface(x,y) {
+  const i = Math.floor(y), j = Math.floor(x);
+  let z = 0;
+  for (const row of [i,i+1]) for (const col of [j,j+1]) {
+    const weight = (1-Math.abs(row-y))*(1-Math.abs(col-x));
+    if (weight < 1e-9) continue;
+    const cell = raster[row]?.[col];
+    if (cell == null) return null;
+    z += cell * weight;
+  }
+  return z;
+}
+function mapXY(point,w) {
+  return [w*point[0]/(raster[0].length-1),w*point[1]/(raster.length-1)];
+}
+function drawBase() {
+  background = document.createElement('canvas');
+  const side = 920;
+  background.width = background.height = side;
+  const ctx = background.getContext('2d');
+  const heights = raster.flat().filter(v=>v!=null);
+  const low = Math.min(...heights), span = Math.max(1,Math.max(...heights)-low);
+  const tile = document.createElement('canvas');
+  tile.width = raster[0].length; tile.height = raster.length;
+  const tileCtx = tile.getContext('2d');
+  raster.forEach((row,i)=>row.forEach((z,j)=>{
+    const level = (z-low)/span;
+    tileCtx.fillStyle = z == null ? '#f5c06b' : 'hsl('+(175-126*level)+' 25% '+(72+22*level)+'%)';
+    tileCtx.fillRect(j,i,1,1);
+  }));
+  ctx.drawImage(tile,.5,.5,tile.width-1,tile.height-1,0,0,side,side);
+  for (const status of ['pass','unknown','below']) {
+    ctx.beginPath();
+    points.slice(0,-1).forEach((p,i)=>{
+      if (p.status !== status) return;
+      ctx.moveTo(...mapXY(p.xy,side));ctx.lineTo(...mapXY(points[i+1].xy,side));
+    });
+    ctx.strokeStyle=colors[status];ctx.lineWidth=status==='pass'?2.7:6;ctx.stroke();
+  }
+}
+function drawMap(p,q) {
+  const {ctx,w} = prepare(el('map'));
+  ctx.drawImage(background,0,0,w,w);
+  const [x,y] = mapXY(p.xy,w);
+  ctx.strokeStyle='#142e32';ctx.lineWidth=4;
+  ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(...mapXY(q.xy,w));ctx.stroke();
+  ctx.translate(Math.max(9,Math.min(w-9,x)),Math.max(9,Math.min(w-9,y)));
+  ctx.rotate(p.yaw*Math.PI/180);
+  ctx.beginPath();ctx.moveTo(0,-14);ctx.lineTo(9,10);ctx.lineTo(0,6);ctx.lineTo(-9,10);ctx.closePath();
+  ctx.fillStyle='#142e32';ctx.fill();ctx.lineWidth=2;ctx.strokeStyle='white';ctx.stroke();
+}
+function plotLeg(p,q) {
+  const {ctx,w,h} = prepare(el('plot'));
+  const values = Array.from({length:301}, (_,i)=>{
+    const t = i/300;
+    const ground = surface(...p.xy.map((v,j)=>v+(q.xy[j]-v)*t));
+    return ground == null ? null : p.alt+(q.alt-p.alt)*t-ground;
+  });
+  const known = values.filter(v=>v!=null);
+  const bottom = Math.floor(Math.min(0,...known)/10)*10;
+  const top = Math.ceil((Math.max(data.threshold,...known)+5)/10)*10;
+  const x = t=>39+t*(w-59);
+  const y = v=>h-27-(h-45)*(v-bottom)/(top-bottom);
+  ctx.font='12px Inter, sans-serif';ctx.fillStyle='#526967';ctx.lineWidth=1;
+  ctx.textAlign='right';ctx.textBaseline='middle';
+  for(let v=bottom;v<=top;v+=10) {
+    ctx.strokeStyle='#e2e9e8';ctx.beginPath();ctx.moveTo(x(0),y(v));ctx.lineTo(x(1),y(v));ctx.stroke();
+    ctx.fillText(v+' m',x(0)-6,y(v));
+  }
+  ctx.textAlign='center';
+  for (let t=0;t<=1;t+=.25) ctx.fillText(100*t+'%',x(t),h-10);
+  ctx.fillStyle='#fcf2df';
+  values.forEach((v,i)=>{
+    if (v==null) ctx.fillRect(x(i/300),y(top),(w-59)/300+1,y(bottom)-y(top));
+  });
+  ctx.strokeStyle='#ba4b23';ctx.setLineDash([5,4]);ctx.lineWidth=1.5;
+  ctx.beginPath();ctx.moveTo(x(0),y(data.threshold));ctx.lineTo(x(1),y(data.threshold));ctx.stroke();
+  ctx.setLineDash([]);ctx.strokeStyle=colors.pass;ctx.lineWidth=2.5;ctx.beginPath();
+  values.forEach((v,i)=>{
+    if (v==null) return;
+    if (values[i-1]==null) ctx.moveTo(x(i/300),y(v));
+    else ctx.lineTo(x(i/300),y(v));
+  });
+  ctx.stroke();
+  if (p.min!=null) {
+    ctx.beginPath();ctx.arc(x(p.t),y(p.min),5,0,2*Math.PI);
+    ctx.fillStyle=colors[p.status];ctx.fill();ctx.strokeStyle='#fff';ctx.lineWidth=1.5;ctx.stroke();
+  }
+}
+function show(index) {
+  current=Math.max(0,Math.min(index,points.length-2));
+  const p=points[current],q=points[current+1];
+  slider.value=current;
+  el('prev').disabled=current===0;
+  el('next').disabled=current===points.length-2;
+  text('title','航段 '+current+' → '+(current+1));
+  const phase=current>=task.home?'返航':'作业';
+  text('phase',phase+(p.shoot?' · 起点曝光':''));
+  const ground=surface(...p.xy);
+  text('lon',p.lon.toFixed(7)+'°');text('lat',p.lat.toFixed(7)+'°');
+  text('altitude',p.alt.toFixed(2)+' m');text('terrain',ground==null?'缺测':ground.toFixed(2)+' m');
+  text('yaw',p.yaw.toFixed(2)+'°');text('pitch',p.pitch.toFixed(2)+'°');
+  const verdict={pass:'通过',below:'低于要求',unknown:'地表缺测，无法确认全段净空'};
+  const minimum=p.min==null?'':' · '+(p.status==='unknown'?'已知部分':'')+'最低 '+p.min.toFixed(2)+' m，位于 '+(p.t*100).toFixed(1)+'% 处';
+  el('result').className=p.status;
+  text('result',verdict[p.status]+minimum);
+  drawMap(p,q);plotLeg(p,q);
+}
+function selectTask(name, gap=false) {
+  task=data.tasks.find(t=>t.name===name);
+  chooser.value=name;
+  raster=task.terrain;
+  points=task.points.map(([x,y,alt,yaw,pitch,shoot,min,t,status,lon,lat])=>({xy:[x,y],alt,yaw,pitch,shoot,min,t,status,lon,lat}));
+  slider.max=points.length-2;
+  const prefix=name==='inspection'?'模拟巡检 HOME → A → B → HOME，航点均离地 50 m':'CAPG · 目标覆盖率 98%';
+  text('description',prefix+' · 水平里程 '+(task.length/1000).toFixed(2)+' km · '+(points.length-1).toLocaleString('zh-CN')+' 段 · 已知最低净空 '+task.minimum.toFixed(2)+' m · '+task.missing+' 段缺测');
+  drawBase();
+  show(gap?points.findIndex(p=>p.status==='unknown'):task.critical);
+}
+chooser.onchange=()=>selectTask(chooser.value);
+slider.oninput=()=>show(Number(slider.value));
+el('prev').onclick=()=>show(current-1);
+el('next').onclick=()=>show(current+1);
+el('worst').onclick=()=>show(task.critical);
+el('home').onclick=()=>show(task.home);
+el('gap').onclick=()=>selectTask('low_04',true);
+el('demo').onclick=()=>selectTask('inspection');
+el('map').onclick=event=>{
+  const {left,top,width}=event.target.getBoundingClientRect();
+  const x=event.clientX-left,y=event.clientY-top;
+  let closest=0, distance=Infinity;
+  for (let i=0;i<points.length-1;i++) {
+    const [a,b]=mapXY(points[i].xy,width), [u,v]=mapXY(points[i+1].xy,width);
+    const dx=u-a,dy=v-b;
+    const t=Math.min(1,Math.max(0,((x-a)*dx+(y-b)*dy)/(dx*dx+dy*dy||1)));
+    const d=Math.hypot(x-a-t*dx,y-b-t*dy);
+    if (d<distance) {closest=i;distance=d;}
+  }
+  show(closest);
+};
+window.addEventListener('resize',()=>show(current));
+selectTask('high_01');
+</script>
+</body>
+</html>

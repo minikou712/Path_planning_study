@@ -1,0 +1,4 @@
+id,longitude,latitude,agl_m,altitude_m,target_longitude,target_latitude,target_altitude_m,source
+HOME,118.13793708796454,30.14121764382651,50,,,,,AW3D30huangshan high_01 simulation
+A,118.13739809879408,30.140948149241275,50,,118.13766759337932,30.14067865465604,,AW3D30huangshan high_01 simulation
+B,118.13524214211219,30.138522697974153,50,,118.13551163669743,30.138522697974153,,AW3D30huangshan high_01 simulation

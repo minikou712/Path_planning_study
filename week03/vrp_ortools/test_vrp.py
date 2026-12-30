@@ -1,9 +1,12 @@
 import importlib.util
+import math
 import unittest
 
 from week03.vrp_ortools.multi_sortie_vrp import (
+    build_slope_energy_matrix,
     generate_100pt_instance,
     generate_asymmetric_slope_instance,
+    generate_4pt_asymmetry_demo,
     route_cost,
     solve_multi_sortie_vrp,
     verify_vrp_solution,
@@ -31,6 +34,74 @@ class MultiSortieVRPTests(unittest.TestCase):
         ]
         self.assertGreater(max(diffs), 10.0)
         self.assertEqual(len(sym_mat), 12)
+
+    def test_chapter8_4pt_linear_conservation_vs_nonlinear_and_wind_asymmetry(self):
+        # 对照笔记 8.3：纯线性高程差矩阵虽满足 mat[i][j] != mat[j][i]，但闭合单环正反总代价严格守恒；
+        # 加入非线性陡坡惩罚或顺逆风矢量偏置后，顺逆方向出现明显代价差。
+        pts, linear_mat, nonlinear_mat, wind_mat = generate_4pt_asymmetry_demo()
+        self.assertEqual(len(pts), 4)
+        self.assertNotAlmostEqual(linear_mat[0][3], linear_mat[3][0], places=3)
+
+        cw = (0, 1, 2, 3, 0)
+        ccw = tuple(reversed(cw))
+        self.assertAlmostEqual(route_cost(cw, linear_mat), route_cost(ccw, linear_mat), places=9)
+
+        # 非线性陡坡惩罚下：缓爬陡降 (0->1->2->3->0) 严格优于陡爬缓降 (0->3->2->1->0)
+        self.assertLess(route_cost(cw, nonlinear_mat), route_cost(ccw, nonlinear_mat))
+        # 非对称风向偏置下：正反方向总代价同样显著不同
+        self.assertGreater(abs(route_cost(cw, wind_mat) - route_cost(ccw, wind_mat)), 1.0)
+
+        if ORTOOLS_AVAILABLE:
+            res = solve_multi_sortie_vrp(
+                nonlinear_mat, depot=0, max_sortie_cost=2000.0, max_vehicles=1, time_limit_s=1.5
+            )
+            self.assertTrue(res.feasible, msg=res.reason)
+            chosen = res.sorties[0].nodes
+            self.assertLess(route_cost(chosen, nonlinear_mat), route_cost(tuple(reversed(chosen)), nonlinear_mat))
+
+            wind_res = solve_multi_sortie_vrp(
+                wind_mat, depot=0, max_sortie_cost=2000.0, max_vehicles=1, time_limit_s=1.5
+            )
+            self.assertTrue(wind_res.feasible, msg=wind_res.reason)
+            w_chosen = wind_res.sorties[0].nodes
+            self.assertLess(route_cost(w_chosen, wind_mat), route_cost(tuple(reversed(w_chosen)), wind_mat))
+
+    def test_validation_rejects_nan_inf_bool_and_negative_costs(self):
+        good = ((0.0, 10.0), (10.0, 0.0))
+        with self.assertRaises(ValueError):
+            solve_multi_sortie_vrp(good, max_sortie_cost=math.nan)
+        with self.assertRaises(ValueError):
+            solve_multi_sortie_vrp(good, max_sortie_cost=True)  # type: ignore[arg-type]
+        with self.assertRaises(ValueError):
+            solve_multi_sortie_vrp(good, max_sortie_cost=50.0, time_limit_s=0.0)
+        with self.assertRaises(ValueError):
+            solve_multi_sortie_vrp(good, max_sortie_cost=50.0, fixed_vehicle_cost=-1.0)
+        with self.assertRaises(ValueError):
+            solve_multi_sortie_vrp(((0.0, -5.0), (5.0, 0.0)), max_sortie_cost=50.0)
+        with self.assertRaises(ValueError):
+            solve_multi_sortie_vrp(((0.0, math.inf), (5.0, 0.0)), max_sortie_cost=50.0)
+        with self.assertRaises(ValueError):
+            build_slope_energy_matrix(((0.0, 0.0, 0.0),))
+        with self.assertRaises(ValueError):
+            build_slope_energy_matrix(
+                ((0.0, 0.0, 0.0), (10.0, 0.0, 5.0)), nonlinear_slope_weight=-1.0
+            )
+        # Integer scaling upper overflow & lower truncation to 0
+        with self.assertRaises(ValueError):
+            solve_multi_sortie_vrp(((0.0, 1e18), (1e18, 0.0)), max_sortie_cost=1e19, scale=100)
+        with self.assertRaises(ValueError):
+            solve_multi_sortie_vrp(((0.0, 0.002), (0.002, 0.0)), max_sortie_cost=0.005, scale=100)
+        # verify_vrp_solution rejects NaN, bool nodes, and tampered cost / depot fields
+        from week03.vrp_ortools.multi_sortie_vrp import VRPResult, VRPSortie
+
+        bad_nan_mat = ((0.0, math.nan), (10.0, 0.0))
+        fake = VRPResult(True, "", 0, 50.0, (VRPSortie(1, (0, 1, 0), 20.0),), 20.0, 1.0)
+        self.assertFalse(verify_vrp_solution(fake, bad_nan_mat, depot=0, max_sortie_cost=50.0)[0])
+        self.assertFalse(verify_vrp_solution(fake, good, depot=0, max_sortie_cost=math.nan)[0])
+        tampered = VRPResult(True, "", 0, 50.0, (VRPSortie(1, (0, 1, 0), 999.0),), 999.0, 1.0)
+        self.assertFalse(verify_vrp_solution(tampered, good, depot=0, max_sortie_cost=50.0)[0])
+        bool_nodes = VRPResult(True, "", 0, 50.0, (VRPSortie(1, (False, True, False), 20.0),), 20.0, 1.0)  # type: ignore[arg-type]
+        self.assertFalse(verify_vrp_solution(bool_nodes, good, depot=0, max_sortie_cost=50.0)[0])
 
     @unittest.skipUnless(ORTOOLS_AVAILABLE, "ortools not installed in this Python interpreter")
     def test_100_point_multi_sortie_vrp_satisfies_all_constraints(self):
@@ -95,8 +166,6 @@ class MultiSortieVRPTests(unittest.TestCase):
 
     @unittest.skipUnless(ORTOOLS_AVAILABLE, "ortools not installed in this Python interpreter")
     def test_default_max_vehicles_handles_many_short_sorties_without_spurious_failure(self):
-        import math
-
         # 19 targets on a ring of radius 250 m around depot (0, 0); adjacent spacing ~82.3 m.
         # With max_sortie_cost=520 m, each sortie can visit only 1 target (500 m round-trip),
         # requiring 19 sorties (> (20-1)//2 = 9 and > 16).

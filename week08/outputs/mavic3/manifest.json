@@ -1,0 +1,39 @@
+{
+  "source": "waypoints.csv",
+  "source_sha256": "cf68291e4c8bbbfaae2b6fca08b9a0011ae81a15e505b9a20f9878f589b278b8",
+  "timestamp_ms": 1798094654153,
+  "wpml": "http://www.dji.com/wpmz/1.0.2",
+  "model": "mavic3",
+  "speed": 3.0,
+  "ellipsoid_offset": null,
+  "rth_height": null,
+  "app": "DJI Fly",
+  "height_mode": "relativeToStartPoint",
+  "clearance_m": 25.0,
+  "max_points": 99,
+  "min_height_m": 2.0,
+  "max_height_m": 120.0,
+  "simulated_home": "surface_m at first_index of each part",
+  "return_path": "reverse source legs, no extra photos, preserve source yaw and pitch",
+  "device_verified": false,
+  "sample_source": "matched_minimal_02_98_capg",
+  "samples": {
+    "minimal.kmz": {
+      "first": 0,
+      "last": 1,
+      "count": 3,
+      "photos": 0
+    },
+    "camera.kmz": {
+      "first": 0,
+      "last": 3,
+      "count": 7,
+      "photos": 2
+    }
+  },
+  "routes": 20,
+  "blocked": 1,
+  "kmz": 1176,
+  "photos": 41218,
+  "waypoints": 103046
+}

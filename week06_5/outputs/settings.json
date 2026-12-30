@@ -1,0 +1,42 @@
+{
+  "revision": "f4b6e84bd1677f87391ef61bd3f4a710a2a7e30c",
+  "python": "3.13.5",
+  "numpy": "2.1.3",
+  "ortools": "9.15.6755",
+  "scipy": "1.15.3",
+  "seed": 42,
+  "agl_m": 50.0,
+  "reference_grid_hfov_deg": 90,
+  "reference_capg_target_pct": 98,
+  "reference_time_limit_s": 60,
+  "reference_solver": "GUIDED_LOCAL_SEARCH",
+  "targets_pct": [
+    97,
+    98,
+    99
+  ],
+  "matched_fov_deg": [
+    60.0,
+    45.0
+  ],
+  "matched_solver": "GREEDY_DESCENT",
+  "matched_grid_step_m": 2.0,
+  "matched_transfer_step_m": 10.0,
+  "tolerance_m": {
+    "capg": 5.0,
+    "q1": 1.0,
+    "q10": 10.0,
+    "unquantized": 0.0,
+    "bilinear": 0.0,
+    "smooth": 5.0
+  },
+  "contour_interval_m": 5,
+  "reference_methods": [
+    "capg",
+    "grid",
+    "adaptive",
+    "greedy",
+    "unquantized",
+    "grid60"
+  ]
+}

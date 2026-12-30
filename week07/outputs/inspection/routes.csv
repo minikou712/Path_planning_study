@@ -1,0 +1,2 @@
+﻿status,segments,below,missing,min_known_m,critical_index,key,epsg,waypoints,distance_xy_m,waypoint_min_known_m,unknown_waypoints,below_waypoints,return_from,return_scope,return_status,return_segments,return_min_known_m,return_missing,return_below,max_roundtrip_m,max_pixel_error,critical_t,critical_longitude,critical_latitude,unknown_attitudes
+below,3,1,0,5.2999999999999545,2,inspection,32650,4,795.3006736408328,50.0,0,0,2,last_shot,below,1,5.2999999999999545,0,1,1.0603932974734412e-09,0.0,0.9,118.1376675933793,30.140948149241275,0

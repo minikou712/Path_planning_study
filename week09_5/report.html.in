@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>山地光伏场三维避障与安全返航 · 黄山</title>
+<style>
+*{box-sizing:border-box}html{scroll-behavior:smooth}
+body{margin:0;color:#173247;background:#f4f7f6;font:16px/1.85 Inter,"Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums}
+main{margin:auto;max-width:1120px;background:#fff;padding:42px min(6%,68px) 68px;border-top:6px solid #00796c}
+h1{font-size:clamp(27px,4vw,43px);letter-spacing:-1px;line-height:1.3;margin:0 0 10px}
+.jump{float:right;font-size:14px}.jump+p{color:#00796c;margin-top:0;font-weight:600}.jump+p+p{font-size:18px}
+@media(max-width:800px){.jump{float:none;display:block;margin-bottom:10px}.jump+p+p{font-size:16px}}
+h2{border-top:1px solid #cddedb;padding-top:28px;margin:32px 0 18px;font-size:24px;line-height:1.45}
+h3{font-size:19px;margin-top:30px}p,li{margin:14px 0}ul{padding-left:20px}a{color:#006d69;text-underline-offset:4px}img{width:100%;display:block}
+.scroll{overflow-x:auto;margin:20px 0}table{border-collapse:collapse;width:100%;font-size:14px;white-space:nowrap}
+th,td{padding:9px 10px;border-bottom:1px solid #dee6eb}th{background:#edf3f3;font-weight:600}
+th:first-child,td:first-child{text-align:left;position:sticky;left:0;background:#edf3f3}td:first-child{background:white;font-weight:600}
+section{padding:24px;background:#123445;color:#fff;border-radius:10px;margin:18px 0 24px;scroll-margin-top:14px}
+.controls,.result{display:flex;gap:18px;align-items:center;flex-wrap:wrap}label{color:#cde4eb;font-size:14px}
+select{border:1px solid #6a8895;border-radius:5px;background:#193f52;color:white;padding:8px;margin-left:8px;font:inherit;font-size:16px}
+.result{justify-content:space-between;margin:18px 0 6px}.result span{color:#bfd2da;font-size:14px;display:block}.result b{font-size:22px;font-weight:600}
+#decision{color:#80e3c4}canvas{width:100%;height:234px;display:block}section p{font-size:15px;margin:10px 0 0;color:#e0eff2}
+section small{font-size:13px;color:#c6d7df}.key{display:inline-block;width:17px;border-top:3px solid #80e3c4;margin:0 6px 3px 0}.level{border-top:2px dashed #ffbb8e;margin-left:18px}
+@media(max-width:680px){main{padding:24px 16px 42px}body{font-size:15px}h2{font-size:20px}h1+p+p{font-size:16px}section{padding:16px}.result{display:grid;grid-template-columns:1fr 1fr;gap:8px}.result b{font-size:19px}.controls{gap:10px}label{display:flex;justify-content:space-between;align-items:center;width:100%}select{width:66%;font-size:14px}.key.level{margin-left:8px}section small{font-size:12px}}
+@media print{main{padding:0}table{font-size:10px}.scroll{overflow:visible}section{print-color-adjust:exact;break-inside:avoid}}
+</style>
+</head>
+<body><main>
+BEFORE_PANEL
+<h2 id="battery">电量触发与提前返航</h2>
+<section aria-label="按分段和起飞电量查看预演结果">
+  <div class="controls">
+    <label>地块与分段 <select id="mission"></select></label>
+    <label>初始电量 <select id="charge"></select></label>
+  </div>
+  <div class="result" aria-live="polite">
+    <div><span>任务决策</span><b id="decision"></b></div>
+    <div><span>触发点与策略</span><b id="choice"></b></div>
+    <div><span>预计落地</span><b id="landed"></b></div>
+    <div><span>足迹保留</span><b id="coverage"></b></div>
+  </div>
+  <canvas id="plot" role="img" aria-label="各航点完成动作后返航所需的最低起飞电量"></canvas>
+  <small><i class="key"></i>所需最低起飞电量<i class="key level"></i>所选初始电量</small>
+  <p id="reason"></p>
+</section>
+AFTER_PANEL
+<p><a href="report.md" download>下载 Markdown 报告</a></p>
+</main>
+<script>
+const data = DATA_HERE;
+const get = id => document.getElementById(id);
+const mission = get('mission'), charge = get('charge'), canvas = get('plot');
+for (const name of new Set(data.battery.map(r => r.case))) mission.add(new Option(name, name));
+for (const level of new Set(data.battery.map(r => r.initial_pct))) charge.add(new Option(level + '%', level));
+mission.value = data.focus;
+charge.value = '35';
+function percent(value) {return value == null ? '—' : value.toFixed(2) + '%'}
+function show() {
+  const row = data.battery.find(r => r.case === mission.value && r.initial_pct === Number(charge.value));
+  const checks = data.checks.filter(r => r.case === row.case);
+  const actions = {no_launch:'禁止起飞', complete:'完成去程', early_return:'提前返航', no_return_next:'提前返航'};
+  get('decision').textContent = actions[row.decision];
+  get('choice').textContent = row.step == null ? '—' : row.step + ' · ' + data.labels[row.strategy];
+  get('landed').textContent = percent(row.landed_pct);
+  get('coverage').textContent = percent(row.coverage_pct);
+  let note;
+  if (row.step == null) {
+    note = '含起飞、首点动作、降落和预留，至少需要 ' + percent(checks[0].required_start_pct) + ' 初始电量。';
+  } else {
+    note = '剩余 ' + percent(row.remaining_pct) + '，当前返航至少需要 ' + percent(row.trigger_pct) + '。';
+    if (row.decision === 'early_return') note += '飞到下一点再返航需要 ' + percent(row.continue_pct) + '。';
+    if (row.decision === 'no_return_next') note += '下一点缺少合格返航路线。';
+    note += '保留 ' + row.photos + ' 次曝光，漏拍 ' + row.missed + ' 次。';
+  }
+  get('reason').textContent = note;
+  const w = canvas.clientWidth, h = canvas.clientHeight, dpr = window.devicePixelRatio || 1;
+  canvas.width = w * dpr;
+  canvas.height = h * dpr;
+  const c = canvas.getContext('2d');
+  c.scale(dpr, dpr);
+  const max = Math.max(50, row.initial_pct, ...checks.map(r => Math.ceil(r.required_start_pct / 10) * 10));
+  const x = i => 42 + i * (w - 62) / (checks.length - 1);
+  const y = v => h - 34 - (h - 58) * (v - 15) / (max - 15);
+  c.font = '12px Inter, Microsoft YaHei, sans-serif';
+  c.fillStyle = '#c4d7df';
+  for (let v = 20; v <= max; v += max > 60 ? 20 : 10) {
+    c.fillText(v + '%', 0, y(v) + 4);
+    c.fillStyle = '#385768';
+    c.fillRect(x(0), y(v), w - 62, 1);
+    c.fillStyle = '#c4d7df';
+  }
+  c.textAlign = 'center';
+  for (let i = 0; i <= 4; i++) {
+    const k = Math.round(i * (checks.length - 1) / 4);
+    c.fillText(i === 0 ? '航点 0' : k, x(k), h - 10);
+  }
+  c.beginPath();
+  c.setLineDash([6, 5]);
+  c.moveTo(x(0), y(row.initial_pct));
+  c.lineTo(w - 20, y(row.initial_pct));
+  c.strokeStyle = '#ffbb8e';
+  c.lineWidth = 2;
+  c.stroke();
+  c.beginPath();
+  c.setLineDash([]);
+  for (const r of checks) {
+    if (r.required_start_pct == null) continue;
+    if (!r.step || checks[r.step - 1].required_start_pct == null) c.moveTo(x(r.step), y(r.required_start_pct));
+    else c.lineTo(x(r.step), y(r.required_start_pct));
+  }
+  c.strokeStyle = '#80e3c4';
+  c.lineWidth = 2.5;
+  c.stroke();
+  if (row.step != null) {
+    c.beginPath();
+    c.arc(x(row.step), y(checks[row.step].required_start_pct), 5, 0, 2 * Math.PI);
+    c.fillStyle = 'white';
+    c.fill();
+  }
+}
+mission.onchange = charge.onchange = show;
+window.addEventListener('resize', show);
+show();
+</script></body></html>

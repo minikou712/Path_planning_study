@@ -1,30 +1,34 @@
-"""光伏方阵二维覆盖路径规划（CPP）：航带间距、扫描线裁剪、禁飞区绕避、主航向角优化与多架次切分。
+"""光伏方阵二维覆盖路径规划（CPP）：相机几何、扫描线裁剪、Boustrophedon 单元分解、
+禁飞区可见性图绕避、主航向角优化与多架次精确断点切分。
 
-本模块仅使用 Python 标准库（绘图延迟导入 Matplotlib），完整覆盖光伏全站普查的
-核心二维几何规划流程：
-1. 相机几何：根据航高、水平视场角（HFOV）与旁向重叠率计算成像幅宽与航带间距；
-2. 旋转扫描线：将不规则光伏多边形与安全外扩后的禁飞区旋转至水平，用半开边规则
-   求扫描区间并做一维区间差集；
-3. 禁飞区安全绕避：相邻扫描段过渡及起降点往返若会穿障，通过外扩禁飞区顶点的
-   局部可见性图求最短无碰撞绕行折线；
-4. 主航向角优化：遍历 0°～175° 比较总航程、转弯次数与空飞占比；
-5. 多架次切分：按单架次最大航程切分为从起降点出发并闭合的多条安全航线。
+本模块仅使用 Python 标准库（绘图延迟导入 Matplotlib），与《路径规划学习指南》
+第六章（6.1 → 6.5）逐节对应，完整覆盖光伏全站普查的核心二维几何规划流程：
+1. 6.1 相机几何：根据航高、水平视场角（HFOV）与旁向重叠率计算成像幅宽与航带间距；
+2. 6.2 旋转扫描线：将不规则光伏多边形与安全外扩后的禁飞区旋转至水平，用半开边规则
+   求扫描区间并做一维区间差集（兼容禁飞区贴边与多障碍缓冲重叠）；
+3. 6.3 单元分解与安全绕障：按相邻行区间连通性突变做显式 Boustrophedon 单元分解，
+   单元内严格奇偶交替牛耕，单元间及起降点往返通过局部可见性图 Dijkstra 安全绕避；
+4. 6.4 主航向角优化：遍历 0°～175° 比较总航程、转弯次数、空飞占比与覆盖率，支持
+   为每次急转弯附加等效巡航距离惩罚（--turn-penalty）；
+5. 6.5 多架次切分：按单架次最大航程前瞻返航预算，装不下整条长航带时用二分搜索在
+   航带内精确插出返航断点（Breakpoint），保证零漏扫、零穿障且续航利用率最大化。
 
 在项目根目录运行：
     python -B -m week03.cpp.pv_cpp
     python -B -m week03.cpp.pv_cpp --save week03/outputs/cpp_heading_and_sorties.png
+    python -B -m week03.cpp.pv_cpp --altitude 30 --hfov 60 --side-overlap 0.65 --turn-penalty 15
 """
 
 import argparse
 from dataclasses import dataclass
 from heapq import heappop, heappush
-from math import acos, cos, dist, hypot, inf, isfinite, radians, sin, tan
+from math import cos, dist, hypot, inf, isfinite, radians, sin, tan
 from pathlib import Path
 
 
-# 对照《路径规划学习笔记》第六部分，按 6.1 → 6.5 阅读：
-# 6.1 算航带间距；6.2 生成合法扫描段；6.3 把扫描段安全串起来；
-# 6.4 比较不同主航向；6.5 按返航预算拆成闭合架次。
+# 对照《路径规划学习指南》第六章，按 6.1 → 6.5 阅读：
+# 6.1 相机几何算航带间距；6.2 旋转降维与扫描线差集；6.3 显式子单元分解与可见性图绕障；
+# 6.4 遍历主航向角打分；6.5 前瞻返航预算与航带内二分断点切分。
 
 
 Point2D = tuple[float, float]
@@ -33,15 +37,18 @@ Segment2D = tuple[Point2D, Point2D]
 
 
 def _rotate_point(pt: Point2D, angle_rad: float) -> Point2D:
+    """将二维点绕原点逆时针旋转 angle_rad（弧度）；传入负角即为顺时针旋转。"""
     c, s = cos(angle_rad), sin(angle_rad)
     return (pt[0] * c - pt[1] * s, pt[0] * s + pt[1] * c)
 
 
 def _rotate_polygon(poly: Polygon2D, angle_rad: float) -> Polygon2D:
+    """将多边形的全部顶点统一绕原点旋转 angle_rad（弧度）。"""
     return tuple(_rotate_point(p, angle_rad) for p in poly)
 
 
 def _translate_polygon(poly: Polygon2D, dx: float, dy: float) -> Polygon2D:
+    """将多边形整体平移 (dx, dy)（米）。"""
     return tuple((p[0] + dx, p[1] + dy) for p in poly)
 
 
@@ -203,6 +210,7 @@ def resolve_swath_params(
 
 
 def _signed_area(poly: Polygon2D) -> float:
+    """用鞋带公式（Shoelace formula）计算多边形有向面积：正值为逆时针 CCW，负值为顺时针 CW。"""
     area = 0.0
     n = len(poly)
     for i in range(n):
@@ -213,12 +221,17 @@ def _signed_area(poly: Polygon2D) -> float:
 
 
 def _ensure_ccw(poly: Polygon2D) -> Polygon2D:
+    """统一将多边形顶点转为逆时针（CCW）顺序，确保外法线与半平面方向符号一致。"""
     return poly if _signed_area(poly) >= 0.0 else poly[::-1]
 
 
 # 6.2 / 6.3 共用的禁飞区缓冲：先给障碍留出安全距离，再裁剪航带或判断过渡能否直飞。
 def inflate_convex_polygon(poly: Polygon2D, buffer_m: float) -> Polygon2D:
-    """将凸多边形沿各边外法线方向精确外扩 buffer_m（米）。"""
+    """将凸多边形沿各边外法线方向精确外扩 buffer_m（米）。
+
+    原理：先把顶点统一为 CCW，每条边向右平移 buffer_m 得到外扩直线，
+    再依次求相邻外扩直线的交点，即可得到外扩后的精确多边形角点。
+    """
     ccw = _ensure_ccw(poly)
     if buffer_m <= 0.0:
         return ccw
@@ -233,11 +246,11 @@ def inflate_convex_polygon(poly: Polygon2D, buffer_m: float) -> Polygon2D:
         length = hypot(dx, dy)
         if length == 0.0:
             continue
-        # CCW 多边形右侧为外法线：(dy/L, -dx/L)
+        # CCW 多边形前进方向 (dx, dy) 的右侧为单位外法线：(dy/L, -dx/L)
         nx, ny = dy / length, -dx / length
         offset_lines.append(((p1[0] + nx * buffer_m, p1[1] + ny * buffer_m), (dx, dy)))
 
-    # 平移的是每条边所在的直线；相邻直线的交点才是外扩后的角点。
+    # 求解相邻两条平移直线的交点：p1 + t*d1 = p2 + s*d2（二维叉积消元）
     m = len(offset_lines)
     inflated: list[Point2D] = []
     for i in range(m):
@@ -245,6 +258,7 @@ def inflate_convex_polygon(poly: Polygon2D, buffer_m: float) -> Polygon2D:
         p2, d2 = offset_lines[(i + 1) % m]
         denom = d1[0] * d2[1] - d1[1] * d2[0]
         if abs(denom) < 1e-12:
+            # 两条相邻边近乎共线时，直接保留下一条边的起点避免除零
             inflated.append(p2)
             continue
         t = ((p2[0] - p1[0]) * d2[1] - (p2[1] - p1[1]) * d2[0]) / denom
@@ -253,6 +267,7 @@ def inflate_convex_polygon(poly: Polygon2D, buffer_m: float) -> Polygon2D:
 
 
 def _point_on_segment(p: Point2D, a: Point2D, b: Point2D, eps: float = 1e-9) -> bool:
+    """判断点 p 是否落在闭线段 a->b 上（先叉积判共线，再看包围盒范围）。"""
     cross = abs((p[0] - a[0]) * (b[1] - a[1]) - (p[1] - a[1]) * (b[0] - a[0]))
     if cross > eps * max(1.0, dist(a, b)):
         return False
@@ -263,17 +278,19 @@ def _point_on_segment(p: Point2D, a: Point2D, b: Point2D, eps: float = 1e-9) -> 
 
 
 def point_in_polygon(pt: Point2D, poly: Polygon2D, include_boundary: bool = True) -> bool:
-    """射线法判断点是否在多边形内。"""
+    """水平向右射线法判断点 pt 是否在多边形内部（支持选择边界是否算在内部）。"""
     x, y = pt
     n = len(poly)
     inside = False
     for i in range(n):
         a = poly[i]
         b = poly[(i + 1) % n]
+        # 点恰好落在边界上时，直接按 include_boundary 返回，避免射线擦顶点歧义
         if _point_on_segment(pt, a, b):
             return include_boundary
         x1, y1 = a
         x2, y2 = b
+        # 严格跨过水平线 y（一端高于 y、另一端不高于 y）才计入交点，自动防止顶点重复计数
         if (y1 > y) != (y2 > y):
             x_int = x1 + (y - y1) * (x2 - x1) / (y2 - y1)
             if x < x_int:
@@ -282,18 +299,22 @@ def point_in_polygon(pt: Point2D, poly: Polygon2D, include_boundary: bool = True
 
 
 def _orient(a: Point2D, b: Point2D, c: Point2D) -> float:
+    """二维叉积 (b - a) × (c - a)：>0 表示 c 在有向边 a->b 左侧，<0 在右侧，=0 共线。"""
     return (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])
 
 
 def _segments_intersect(a: Point2D, b: Point2D, c: Point2D, d: Point2D, eps: float = 1e-9) -> bool:
+    """判断两条闭线段 a->b 与 c->d 是否相交（涵盖严格交叉、T 字接触与共线重叠）。"""
     o1 = _orient(a, b, c)
     o2 = _orient(a, b, d)
     o3 = _orient(c, d, a)
     o4 = _orient(c, d, b)
+    # 互相严格跨立：两端点分别位于对方线段直线的异侧
     if (o1 > eps and o2 < -eps or o1 < -eps and o2 > eps) and (
         o3 > eps and o4 < -eps or o3 < -eps and o4 > eps
     ):
         return True
+    # 退化共线/端点接触情形
     if abs(o1) <= eps and _point_on_segment(c, a, b, eps):
         return True
     if abs(o2) <= eps and _point_on_segment(d, a, b, eps):
@@ -306,11 +327,12 @@ def _segments_intersect(a: Point2D, b: Point2D, c: Point2D, d: Point2D, eps: flo
 
 
 def segment_intersects_polygon(a: Point2D, b: Point2D, poly: Polygon2D) -> bool:
-    """判断闭线段 a->b 是否与闭多边形相交或落入其内部。"""
+    """判断闭线段 a->b 是否与闭多边形相交、擦边或落入其内部（用于原始禁飞区硬碰撞检测）。"""
     if point_in_polygon(a, poly, include_boundary=True) or point_in_polygon(
         b, poly, include_boundary=True
     ):
         return True
+    # 额外检查中点，防止线段完全藏在多边形内部且不与任何边相交
     mid = ((a[0] + b[0]) * 0.5, (a[1] + b[1]) * 0.5)
     if point_in_polygon(mid, poly, include_boundary=True):
         return True
@@ -322,12 +344,16 @@ def segment_intersects_polygon(a: Point2D, b: Point2D, poly: Polygon2D) -> bool:
 
 
 def segment_enters_convex_interior(a: Point2D, b: Point2D, poly: Polygon2D) -> bool:
-    """用 Cyrus-Beck 半平面裁剪判断线段 a->b 是否严格穿入凸多边形内部（允许端点落在边界上向外走）。"""
+    """用 Cyrus-Beck 半平面裁剪判断线段 a->b 是否严格穿入凸多边形内部。
+
+    与 segment_intersects_polygon 的区别：允许航段端点落在缓冲区边界上，
+    也允许航段紧贴缓冲边线向外或沿边飞行，仅当线段真正切入多边形开内部时返回 True。
+    """
     ccw = _ensure_ccw(poly)
     dx_seg = b[0] - a[0]
     dy_seg = b[1] - a[1]
-    # 用 a + t(b-a) 表示线段。对凸多边形，每条边都限制了 t 的取值；
-    # 逐边收紧 [0, 1]，没有一段足够长的重叠区间就不判为穿入。
+    # 参数化线段 P(t) = a + t*(b - a), t ∈ [0, 1]；
+    # 凸多边形等价于所有 CCW 边左侧半平面的交集，逐边收紧 [t_enter, t_exit]。
     t_enter = 0.0
     t_exit = 1.0
     n = len(ccw)
@@ -336,7 +362,7 @@ def segment_enters_convex_interior(a: Point2D, b: Point2D, poly: Polygon2D) -> b
         e2 = ccw[(i + 1) % n]
         ex = e2[0] - e1[0]
         ey = e2[1] - e1[1]
-        # CCW 半平面严格内侧条件：ex * (y - e1y) - ey * (x - e1x) > 0
+        # 令 f(t) = (e2 - e1) × (P(t) - e1) = f0 + t * df；严格内侧满足 f(t) > 0
         f0 = ex * (a[1] - e1[1]) - ey * (a[0] - e1[0])
         df = ex * dy_seg - ey * dx_seg
         edge_scale = max(1.0, hypot(ex, ey))
@@ -347,9 +373,11 @@ def segment_enters_convex_interior(a: Point2D, b: Point2D, poly: Polygon2D) -> b
         else:
             t_cross = -f0 / df
             if df > 0.0:
+                # 线段由外向内穿过该边，收紧进入时刻下界
                 if t_cross > t_enter:
                     t_enter = t_cross
             else:
+                # 线段由内向外穿过该边，收紧离开时刻上界
                 if t_cross < t_exit:
                     t_exit = t_cross
             if t_exit <= t_enter + 1e-7:
@@ -364,9 +392,12 @@ def _edge_clears_nfzs(
     buffered_nfzs: tuple[Polygon2D, ...],
     buffer_m: float,
 ) -> bool:
+    """综合安全校验：航段 a->b 既不能穿入安全缓冲区内部，也不能触碰原始禁飞区。"""
+    # 1. 不允许穿入外扩缓冲区内部（允许端点落在缓冲边界上或沿缓冲边贴边飞行）
     for bnfz in buffered_nfzs:
         if segment_enters_convex_interior(a, b, bnfz):
             return False
+    # 2. 当 buffer_m > 0 时，原始禁飞区连边界都不可触碰；buffer_m == 0 时允许贴外缘飞过
     if buffer_m > 0.0:
         for rnfz in raw_nfzs:
             if segment_intersects_polygon(a, b, rnfz):
@@ -378,7 +409,7 @@ def _edge_clears_nfzs(
     return True
 
 
-# 6.3 安全过渡：巡检段之间、出发和返航都用这一套可见性图绕行，不是 Theta*。
+# 6.3 安全过渡：单元内行间过渡、单元间换区以及起降点往返，统一使用局部可见性图绕行。
 def _safe_route_between(
     start: Point2D,
     goal: Point2D,
@@ -387,7 +418,11 @@ def _safe_route_between(
     detour_nfzs: tuple[Polygon2D, ...],
     buffer_m: float,
 ) -> list[Point2D] | None:
-    """在两点间寻找避开禁飞区及安全缓冲内部的最短折线（局部可见性图 Dijkstra）。"""
+    """在两点间寻找避开禁飞区及安全缓冲内部的最短折线（局部可见性图 + Dijkstra）。
+
+    返回航点序列 [start, ..., goal]；若起终点落入禁飞区或无法安全绕行则返回 None。
+    """
+    # 先校验起终点本身合法（不在禁飞区内）
     for rnfz in raw_nfzs:
         if point_in_polygon(start, rnfz, include_boundary=(buffer_m > 0.0)) or point_in_polygon(
             goal, rnfz, include_boundary=(buffer_m > 0.0)
@@ -395,14 +430,17 @@ def _safe_route_between(
             return None
     if dist(start, goal) <= 1e-9:
         return [start]
+    # 快速通道：若两点间可直接安全直飞，无需建图
     if _edge_clears_nfzs(start, goal, raw_nfzs, buffered_nfzs, buffer_m):
         return [start, goal]
 
     def _search_visibility_graph(extra_polys: tuple[Polygon2D, ...]) -> list[Point2D] | None:
+        # 节点 0 固定为 start，节点 1 固定为 goal，其余为各障碍外扩角点
         nodes: list[Point2D] = [start, goal]
         for poly in extra_polys:
             nodes.extend(poly)
 
+        # 两两检查视线：凡是不穿障的顶点对之间连无向边，边权为欧氏距离
         n = len(nodes)
         adj: list[list[tuple[int, float]]] = [[] for _ in range(n)]
         for i in range(n):
@@ -412,7 +450,7 @@ def _safe_route_between(
                     adj[i].append((j, w))
                     adj[j].append((i, w))
 
-        # Dijkstra 优先处理累计距离最小的点；到达终点后沿 parent 倒查，还原绕行路线。
+        # Dijkstra 优先处理累计距离最小的点；到达节点 1 后沿 parent 倒查还原绕行折线
         best = [inf] * n
         parent: list[int | None] = [None] * n
         best[0] = 0.0
@@ -441,7 +479,7 @@ def _safe_route_between(
         chain.reverse()
         return chain
 
-    # 直飞被挡才建图：优先沿留有 +0.25 m 余量的外扩角点绕行；
+    # 直飞被挡才建图：优先沿留有 +0.25 m 额外余量的绕行角点求路；
     # 若多障碍形成 < 0.5 m 的极窄安全通道导致外扩角点受阻，再补入精确缓冲角点二次求路。
     route = _search_visibility_graph(detour_nfzs)
     if route is not None:
@@ -449,19 +487,21 @@ def _safe_route_between(
     return _search_visibility_graph((*detour_nfzs, *buffered_nfzs))
 
 
-# 6.2 扫描线奇偶配对：交点从左到右表示进、出、再进、再出。
+# 6.2 扫描线奇偶配对：将水平线 y 与多边形各边的交点按 x 排序后两两配对。
 def _horizontal_scan_intervals(poly: Polygon2D, y: float) -> list[tuple[float, float]]:
-    """半开边规则求水平扫描线 y 与多边形的交点区间列表。"""
+    """用半开边规则求水平扫描线 y 与多边形的所有有效内部区间 [x_left, x_right]。"""
     xs: list[float] = []
     n = len(poly)
     for i in range(n):
         x1, y1 = poly[i]
         x2, y2 = poly[(i + 1) % n]
-        # 只计下端点、不计上端点，并跳过水平边，让交点可按进出顺序配对。
+        # 左闭右开条件 [y_low, y_high)：只计下端点、不计上端点并自动跳过水平边，
+        # 彻底避免扫描线正好擦过多边形顶点时被左右两条边重复计两次导致内外反转。
         if (y1 <= y < y2) or (y2 <= y < y1):
             t = (y - y1) / (y2 - y1)
             xs.append(x1 + t * (x2 - x1))
     xs.sort()
+    # 奇偶配对：[x0, x1] 为第 1 段内部区间，[x2, x3] 为第 2 段……过滤极窄退化碎片
     intervals: list[tuple[float, float]] = []
     for i in range(0, len(xs) - 1, 2):
         if xs[i + 1] - xs[i] > 1e-6:
@@ -472,15 +512,20 @@ def _horizontal_scan_intervals(poly: Polygon2D, y: float) -> list[tuple[float, f
 def _subtract_intervals(
     outer: list[tuple[float, float]], holes: list[tuple[float, float]]
 ) -> list[tuple[float, float]]:
-    """一维区间差集：从外多边形扫描区间中扣除所有禁飞区区间。"""
-    # 一维差集：例如从 [0, 100] 扣掉 [40, 60]，左右两段仍要巡检。
+    """一维区间差集：从外轮廓扫描区间中扣除所有禁飞区区间。
+
+    相比“外轮廓与禁飞区交点混排奇偶配对”，区间差集天然兼容禁飞区外扩后擦到/越出
+    外轮廓边界，以及多个禁飞区缓冲区相互重叠的工程情形。
+    """
     current = list(outer)
     for h_start, h_end in holes:
         nxt: list[tuple[float, float]] = []
         for a, b in current:
             if h_end <= a or h_start >= b:
+                # 禁飞区区间与当前航段不相交：完整保留
                 nxt.append((a, b))
             else:
+                # 存在重叠：分别保留禁飞区左侧和右侧未被遮挡的残余有效段
                 if h_start > a + 1e-6:
                     nxt.append((a, h_start))
                 if h_end < b - 1e-6:
@@ -490,10 +535,12 @@ def _subtract_intervals(
 
 
 def _point_to_segment_distance(p: Point2D, a: Point2D, b: Point2D) -> float:
+    """计算点 p 到闭线段 a->b 的最短欧氏距离（用于网格采样覆盖率评估）。"""
     dx, dy = b[0] - a[0], b[1] - a[1]
     len_sq = dx * dx + dy * dy
     if len_sq == 0.0:
         return dist(p, a)
+    # 将投影系数 t 钳制在 [0, 1] 之间，保证最近点落在闭线段上
     t = max(0.0, min(1.0, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / len_sq))
     return hypot(p[0] - (a[0] + t * dx), p[1] - (a[1] + t * dy))
 
@@ -505,7 +552,7 @@ def _compute_coverage_ratio(
     coverage_radius: float,
     sample_step: float = 3.0,
 ) -> float:
-    """在可飞区域（外多边形扣除安全外扩禁飞区）上评估采样覆盖率。"""
+    """在可飞区域（外多边形扣除安全外扩禁飞区）上按规则网格抽样评估有效覆盖率。"""
     if not sweep_segments:
         return 0.0
     xs = [p[0] for p in polygon]
@@ -520,11 +567,13 @@ def _compute_coverage_ratio(
         x = x_min + sample_step * 0.5
         while x <= x_max:
             pt = (x, y)
+            # 仅统计落在光伏外轮廓内、且位于所有外扩禁飞区之外的有效光伏区域样点
             if point_in_polygon(pt, polygon, include_boundary=False) and all(
                 not point_in_polygon(pt, nfz, include_boundary=True)
                 for nfz in buffered_nfzs
             ):
                 total += 1
+                # 样点距离任意一条有效扫描段不超过半个成像幅宽，即视为被相机拍到
                 for a, b in sweep_segments:
                     if _point_to_segment_distance(pt, a, b) <= coverage_radius:
                         covered += 1
@@ -535,6 +584,7 @@ def _compute_coverage_ratio(
 
 
 def _count_turns(waypoints: list[Point2D], angle_threshold_deg: float = 20.0) -> int:
+    """统计航线中转向角超过 angle_threshold_deg（默认 20°）的显著拐点次数。"""
     turns = 0
     cos_thresh = cos(radians(angle_threshold_deg))
     for a, b, c in zip(waypoints, waypoints[1:], waypoints[2:]):
@@ -542,6 +592,7 @@ def _count_turns(waypoints: list[Point2D], angle_threshold_deg: float = 20.0) ->
         d2 = dist(b, c)
         if d1 <= 1e-6 or d2 <= 1e-6:
             continue
+        # 两段相邻前进方向向量的余弦值越小，转弯角度越大；cos(θ) < cos(20°) 即计为一次转向
         dot = ((b[0] - a[0]) * (c[0] - b[0]) + (b[1] - a[1]) * (c[1] - b[1])) / (d1 * d2)
         dot = max(-1.0, min(1.0, dot))
         if dot < cos_thresh:
@@ -549,20 +600,30 @@ def _count_turns(waypoints: list[Point2D], angle_threshold_deg: float = 20.0) ->
     return turns
 
 
+# 6.3 Boustrophedon 单元分解：根据相邻扫描行的 x 重叠二部图识别连通性突变（Split/Merge）。
 def _decompose_boustrophedon_cells(
     scan_rows: list[list[tuple[float, float, Segment2D]]],
 ) -> list[list[Segment2D]]:
-    """按相邻扫描行 x 区间重叠与连通性突变（分裂/合并），显式分解为无障碍子单元。"""
+    """按相邻扫描行 x 区间重叠与连通性突变（分裂/合并/起止），显式分解为无障碍子单元。
+
+    每个子单元内部都是单调连续、无障碍遮挡的一组平行扫描行：
+    - 1-to-1 重叠：延续当前子单元；
+    - 1-to-N（Split，撞到禁飞区前沿）：封闭旧单元，为新区间各自开新单元；
+    - N-to-1（Merge，绕过禁飞区后沿）：封闭旧单元，为合并后的新区间开新单元；
+    - 1-to-0 / 0-to-1（Close / Open）：自然结束或新开子单元。
+    """
     active: list[tuple[tuple[float, float], list[Segment2D]]] = []
     finished: list[list[Segment2D]] = []
 
     for row in scan_rows:
         if not row:
+            # 遇到空行：关闭全部活跃子单元
             for _, segs in active:
                 finished.append(segs)
             active = []
             continue
 
+        # 构建“上一行活跃单元 ↔ 本行新区间”的重叠二部图
         old_to_new: list[list[int]] = [[] for _ in active]
         new_to_old: list[list[int]] = [[] for _ in row]
         for i, ((ax0, ax1), _) in enumerate(active):
@@ -574,6 +635,7 @@ def _decompose_boustrophedon_cells(
         next_active: list[tuple[tuple[float, float], list[Segment2D]]] = []
         matched_new: set[int] = set()
         for i, (_, segs) in enumerate(active):
+            # 仅当“唯一前驱 ↔ 唯一后继”时连通性未突变，将新扫描段并入同一子单元
             if len(old_to_new[i]) == 1:
                 j = old_to_new[i][0]
                 if len(new_to_old[j]) == 1:
@@ -582,15 +644,17 @@ def _decompose_boustrophedon_cells(
                     next_active.append(((bx0, bx1), segs))
                     matched_new.add(j)
                     continue
-            # 分裂、合并或终止：当前无障碍子单元结束
+            # 发生分裂（Split）、合并（Merge）或终止（Close）：当前子单元封闭入库
             finished.append(segs)
 
+        # 未延续的新区间（来自 Split / Merge / Open）各自作为新子单元激活
         for j, (bx0, bx1, seg) in enumerate(row):
             if j not in matched_new:
                 next_active.append(((bx0, bx1), [seg]))
 
         active = next_active
 
+    # 扫描完毕，收尾关闭剩余全部活跃子单元
     for _, segs in active:
         finished.append(segs)
     return finished
@@ -602,13 +666,13 @@ def _orient_cell_boustrophedon(
     start_from_end_row: bool,
     reverse_first_row: bool,
 ) -> list[Segment2D]:
-    """给定子单元入口（首/末行及首行方向），生成严格奇偶交替的牛耕扫描段序列。"""
+    """给定子单元入口（从首行/末行切入、首行正飞/反飞），生成严格奇偶交替的牛耕扫描段。"""
     ordered = list(reversed(raw_segs)) if start_from_end_row else list(raw_segs)
     result: list[Segment2D] = []
     flip = reverse_first_row
     for p0, p1 in ordered:
         result.append((p1, p0) if flip else (p0, p1))
-        flip = not flip
+        flip = not flip  # 奇偶行严格交替反转方向，实现标准弓字形（Boustrophedon）
     return result
 
 
@@ -620,7 +684,7 @@ def _assemble_cells_route(
     detour_nfzs: tuple[Polygon2D, ...],
     buffer_m: float,
 ) -> tuple[list[BoustrophedonCell], list[Segment2D], list[Point2D], float, float]:
-    """子单元内严格牛耕、子单元间按最近安全绕障入口串联全部无障碍子单元。"""
+    """子单元内严格牛耕、子单元间按最近安全绕障入口依次串联全部无障碍子单元。"""
     if not raw_cells:
         return [], [], [], 0.0, 0.0
 
@@ -636,7 +700,10 @@ def _assemble_cells_route(
     sweep_length = 0.0
     transition_length = 0.0
 
-    def append_oriented_cell(cell_id: int, oriented: list[Segment2D], entry_bridge: list[Point2D] | None) -> None:
+    def append_oriented_cell(
+        cell_id: int, oriented: list[Segment2D], entry_bridge: list[Point2D] | None
+    ) -> None:
+        """将一个已完成定序的子单元（及其入区绕障桥接段）接入总航线。"""
         nonlocal sweep_length, transition_length
         if entry_bridge is not None:
             transition_length += _polyline_length(entry_bridge)
@@ -646,6 +713,7 @@ def _assemble_cells_route(
 
         for idx, (seg_start, seg_end) in enumerate(oriented):
             if idx > 0:
+                # 单元内相邻扫描行之间也走安全绕障检测，防止凹边界或斜切缓冲角擦障
                 inner_bridge = _safe_route_between(
                     waypoints[-1], seg_start, raw_nfzs, buffered_nfzs, detour_nfzs, buffer_m
                 )
@@ -661,6 +729,8 @@ def _assemble_cells_route(
 
     append_oriented_cell(1, first_oriented, entry_bridge=None)
 
+    # 单元间串联：每步在所有未扫子单元的 4 种合法入口（首/末行 × 左/右端）中，
+    # 挑选避障过渡最短的下一个子单元，扫完该子单元后再继续下一区。
     cell_id = 2
     while remaining:
         cur_pt = waypoints[-1]
@@ -677,6 +747,7 @@ def _assemble_cells_route(
                         raw_cell, start_from_end_row=start_end, reverse_first_row=rev_first
                     )
                     entry = candidate[0][0]
+                    # 直线下界剪枝：两点直线距离已不小于当前最优绕障距离时跳过建图
                     if dist(cur_pt, entry) >= best_cost:
                         continue
                     bridge = _safe_route_between(
@@ -847,6 +918,7 @@ def optimize_heading(
 
 
 def _polyline_length(pts: list[Point2D]) -> float:
+    """计算二维折线点列的总欧氏长度（米）。"""
     return sum(dist(a, b) for a, b in zip(pts, pts[1:]))
 
 
@@ -862,8 +934,15 @@ def _find_max_feasible_breakpoint(
     buffer_m: float,
     *,
     iterations: int = 28,
-) -> tuple[float, Point2D, list[Point2D]] | None:
-    """在无障直线段 start_pt->end_pt 上二分求解满足返航预算的最大推进比例 t* 与断点。"""
+) -> tuple[float, Point2D] | None:
+    """在无障直线段 start_pt->end_pt 上二分求解满足返航预算的最大推进比例 t* 与断点。
+
+    单调性说明：令 P(t) = start_pt + t*(end_pt - start_pt)。由于 start_pt->end_pt
+    全段无障，根据最短无障路径三角不等式，对任意 0 <= t1 < t2 <= 1 恒有：
+        L_safe(P(t1) -> depot) <= (t2 - t1)*seg_len + L_safe(P(t2) -> depot)
+    移项即得 f(t) = current_len + t*seg_len + L_safe(P(t) -> depot) 关于 t 单调非减，
+    因此 28 次二分搜索（位置精度 ~3.7e-9）全局收敛到满足预算的最远可行断点。
+    """
     seg_len = dist(start_pt, end_pt)
     if seg_len <= 1e-9:
         return None
@@ -872,15 +951,12 @@ def _find_max_feasible_breakpoint(
     if ret0 is None or current_len + _polyline_length(ret0) > max_sortie_length_m + 1e-9:
         return None
 
-    # 由最短无障路径三角不等式，f(t) = current_len + t*seg_len + L_safe(P(t)->depot) 单调非减，
-    # 因此二分搜索全局收敛到满足预算的最大推进断点。
     dx = end_pt[0] - start_pt[0]
     dy = end_pt[1] - start_pt[1]
     lo = 0.0
     hi = 1.0
     best_t = 0.0
     best_pt = start_pt
-    best_ret = ret0
 
     for _ in range(iterations):
         mid = 0.5 * (lo + hi)
@@ -896,11 +972,10 @@ def _find_max_feasible_breakpoint(
             lo = mid
             best_t = mid
             best_pt = cand_pt
-            best_ret = cand_ret
         else:
             hi = mid
 
-    return best_t, best_pt, best_ret
+    return best_t, best_pt
 
 
 # 6.5 闭合架次：沿同一条任务路线前瞻预算；装不下整条长航带时按剩余预算二分插出精确断点。
@@ -1044,7 +1119,7 @@ def split_cpp_into_sorties(
                 buffer_m,
             )
             if bp_info is not None:
-                best_t, best_pt, _ = bp_info
+                best_t, best_pt = bp_info
                 advance = best_t * seg_len
                 remain = (1.0 - best_t) * seg_len
                 if last > cursor:

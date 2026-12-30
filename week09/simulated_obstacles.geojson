@@ -1,0 +1,25 @@
+{
+  "type": "FeatureCollection",
+  "name": "minimal_02 模拟线缆与支架，仅供算法验证",
+  "simulated": true,
+  "features": [
+    {
+      "type": "Feature",
+      "properties": {"name": "wire", "radius_m": 0.05},
+      "geometry": {"type": "LineString", "coordinates": [
+        [117.66355242122474, 29.862056362418596, 220],
+        [117.66348352993558, 29.861925106602527, 220]
+      ]}
+    },
+    {
+      "type": "Feature",
+      "properties": {"name": "pole-N", "radius_m": 0.5, "height_m": 50},
+      "geometry": {"type": "Point", "coordinates": [117.66355242122474, 29.862056362418596, 170]}
+    },
+    {
+      "type": "Feature",
+      "properties": {"name": "pole-S", "radius_m": 0.5, "height_m": 50},
+      "geometry": {"type": "Point", "coordinates": [117.66348352993558, 29.861925106602527, 170]}
+    }
+  ]
+}

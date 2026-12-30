@@ -13,6 +13,7 @@
 """
 
 import argparse
+from collections.abc import Callable
 from collections import deque
 from dataclasses import dataclass
 from math import dist
@@ -122,10 +123,39 @@ def search(
     record_history: bool = False,
 ) -> RRTStar3DResult:
     """在三维体素地图的连续空间上运行 3D RRT*。"""
+    def free(a, b):
+        return segment_is_free_3d(a, b, grid)
+
+    def sample(rng):
+        return tuple(rng.uniform(0., size - 1.) for size in scene_shape(grid))
+
+    return search_space(start, goal, free, sample, max_iter=max_iter, step_size=step_size,
+                        goal_sample_rate=goal_sample_rate, goal_tolerance=goal_tolerance,
+                        rewire_radius=rewire_radius, seed=seed, record_history=record_history,
+                        point_free=lambda p: point_is_free_3d(p, grid))
+
+
+def search_space(
+    start: Point3D,
+    goal: Point3D,
+    free: Callable[[Point3D, Point3D], bool],
+    sample: Callable[[random.Random], Point3D],
+    *,
+    max_iter: int,
+    step_size: float,
+    goal_sample_rate: float,
+    goal_tolerance: float,
+    rewire_radius: float,
+    seed: int,
+    record_history: bool = False,
+    point_free: Callable[[Point3D], bool] | None = None,
+) -> RRTStar3DResult:
+    """共用采样、选父和子树重连。连续场景通过 free 验证整条边及端点。"""
     start_pt = (float(start[0]), float(start[1]), float(start[2]))
     goal_pt = (float(goal[0]), float(goal[1]), float(goal[2]))
 
-    if not point_is_free_3d(start_pt, grid) or not point_is_free_3d(goal_pt, grid):
+    valid = point_free or (lambda p: free(p, p))
+    if not valid(start_pt) or not valid(goal_pt):
         return RRTStar3DResult(
             path=None,
             cost=None,
@@ -149,7 +179,6 @@ def search(
             history=[],
         )
 
-    size_x, size_y, size_z = scene_shape(grid)
     rng = random.Random(seed)
 
     nodes: list[Point3D] = [start_pt]
@@ -174,19 +203,13 @@ def search(
         if rng.random() < goal_sample_rate:
             sample_pt = goal_pt
         else:
-            sample_pt = (
-                rng.uniform(0.0, size_x - 1.0),
-                rng.uniform(0.0, size_y - 1.0),
-                rng.uniform(0.0, size_z - 1.0),
-            )
+            sample_pt = sample(rng)
 
         nearest_idx = min(range(len(nodes)), key=lambda i: dist(nodes[i], sample_pt))
         nearest_pt = nodes[nearest_idx]
         new_pt = _steer_3d(nearest_pt, sample_pt, step_size)
 
-        if dist(nearest_pt, new_pt) <= 1e-9 or not segment_is_free_3d(
-            nearest_pt, new_pt, grid
-        ):
+        if dist(nearest_pt, new_pt) <= 1e-9 or not free(nearest_pt, new_pt):
             if record_history:
                 b_idx, b_cost = current_best_goal()
                 b_path = (
@@ -220,9 +243,7 @@ def search(
             if cand_idx == nearest_idx:
                 continue
             cand_cost = costs[cand_idx] + dist(nodes[cand_idx], new_pt)
-            if cand_cost < best_new_cost and segment_is_free_3d(
-                nodes[cand_idx], new_pt, grid
-            ):
+            if cand_cost < best_new_cost and free(nodes[cand_idx], new_pt):
                 best_parent = cand_idx
                 best_new_cost = cand_cost
 
@@ -238,9 +259,7 @@ def search(
             if nbr_idx == best_parent or nbr_idx == 0:
                 continue
             through_new = best_new_cost + dist(new_pt, nodes[nbr_idx])
-            if through_new + 1e-12 < costs[nbr_idx] and segment_is_free_3d(
-                new_pt, nodes[nbr_idx], grid
-            ):
+            if through_new + 1e-12 < costs[nbr_idx] and free(new_pt, nodes[nbr_idx]):
                 old_parent = parents[nbr_idx]
                 assert old_parent is not None
                 children[old_parent].remove(nbr_idx)
@@ -250,9 +269,7 @@ def search(
                 _propagate_subtree_costs_3d(nbr_idx, nodes, children, costs)
                 rewired.append((nbr_idx, old_parent, new_idx))
 
-        if dist(new_pt, goal_pt) <= goal_tolerance and segment_is_free_3d(
-            new_pt, goal_pt, grid
-        ):
+        if dist(new_pt, goal_pt) <= goal_tolerance and free(new_pt, goal_pt):
             goal_candidates.append(new_idx)
             if first_solution_iter is None:
                 first_solution_iter = iteration

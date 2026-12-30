@@ -1,0 +1,40 @@
+{
+  "raster": "AW3D30huangshan.tif",
+  "crs": "EPSG:4326",
+  "resolution": [
+    0.00026949458523585647,
+    0.00026949458523585647
+  ],
+  "affine": [
+    0.00026949458523585647,
+    0.0,
+    117.19753573278403,
+    0.0,
+    -0.00026949458523585647,
+    30.519722788790272
+  ],
+  "shape": [
+    4172,
+    6309
+  ],
+  "nodata": null,
+  "nonpositive_missing": true,
+  "unit": "m",
+  "scale": 1.0,
+  "offset": 0.0,
+  "height_reference": "same as raster, vertical datum unconfirmed",
+  "height_accuracy": "unknown",
+  "coordinates": "WGS84 longitude,latitude",
+  "clearance_m": 25.0,
+  "yaw": "clockwise from true north [-180,180)",
+  "pitch": "degrees from horizontal, nadir -90",
+  "rasterio": "1.4.4",
+  "pyproj": "3.7.2",
+  "raster_sha256": "a9f0692cc846d64a1c7e3d8d666c694b0abd852673697ec517dbcad78126182a",
+  "csv": "inspection.csv",
+  "csv_sha256": "552460a3f7290939d342461d6fca8dea3275626b5a2807d01d55c8a165f36541",
+  "sources": [
+    "AW3D30huangshan high_01 simulation"
+  ],
+  "default_agl_m": 50.0
+}

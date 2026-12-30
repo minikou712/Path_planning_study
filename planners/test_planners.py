@@ -229,14 +229,19 @@ class MissionWrapperTests(unittest.TestCase):
     def test_top_level_week03_mission_exports_work(self):
         from planners import (
             BoustrophedonCell,
+            build_slope_energy_matrix,
+            compute_gap_percent,
             compute_swath_spacing,
             optimize_cpp_heading,
             plan_cpp_2d,
             resolve_swath_params,
             solve_tsp_ga,
+            solve_tsp_multistart_2opt,
             solve_tsp_nn_2opt,
             solve_vrp_ortools,
             split_cpp_into_sorties,
+            tour_fitness,
+            verify_tsp_tour,
         )
         from week03.cpp.pv_cpp import DEPOT, NO_FLY_ZONES, PV_POLYGON
         from week03.tsp_ga.ga_tsp import generate_pv_fault_points
@@ -257,7 +262,13 @@ class MissionWrapperTests(unittest.TestCase):
         pts = generate_pv_fault_points(n=12, seed=7)
         ga = solve_tsp_ga(pts, pop_size=40, generations=60, seed=7)
         nn = solve_tsp_nn_2opt(pts)
-        self.assertEqual(ga.tour[0], 0)
-        self.assertEqual(ga.tour[-1], 0)
+        ms = solve_tsp_multistart_2opt(pts, restarts=5, seed=7)
+        ok, msg = verify_tsp_tour(ga.tour, n_points=12, depot=0)
+        self.assertTrue(ok, msg=msg)
         self.assertGreater(nn.length_m, 0.0)
+        self.assertLessEqual(ms.length_m, nn.length_m + 1e-9)
+        self.assertGreater(tour_fitness(ga.length_m), 0.0)
+        self.assertAlmostEqual(compute_gap_percent(105.0, 100.0), 5.0, places=9)
+        slope_mat = build_slope_energy_matrix(((0.0, 0.0, 0.0), (50.0, 0.0, 15.0)))
+        self.assertGreater(slope_mat[0][1], slope_mat[1][0])
         self.assertEqual(DEPOT, (0.0, 0.0))

@@ -27,7 +27,6 @@ from week02.benchmark_map import (
     GOAL,
     RESOLUTION,
     START,
-    path_length,
     point_clearance,
     segment_clearance,
 )
